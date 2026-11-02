@@ -1,4 +1,5 @@
 """Điểm khởi động server:  python -m uvicorn app.main:app --reload"""
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -8,8 +9,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .database import get_session_factory
+from .device_monitor import DeviceMonitor
 from .mqtt_service import MqttService
-from .routers import auth, health, students
+from .routers import auth, dashboard, devices, health, rooms, scan_logs, students, ws
+from .ws_manager import manager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
 log = logging.getLogger(__name__)
@@ -18,16 +21,23 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    session_factory = get_session_factory()
+    manager.bind_loop(asyncio.get_running_loop())
+
     mqtt_service = None
     if settings.mqtt_host:
-        mqtt_service = MqttService(settings, get_session_factory())
+        mqtt_service = MqttService(settings, session_factory, manager.publish)
         mqtt_service.start()
     else:
         log.warning("MQTT_HOST trong: server chay khong co MQTT")
     app.state.mqtt_service = mqtt_service
+
+    monitor_task = asyncio.create_task(DeviceMonitor(session_factory, manager.publish).run())
     yield
+    monitor_task.cancel()
     if mqtt_service:
         mqtt_service.stop()
+    manager.bind_loop(None)
 
 
 def create_app() -> FastAPI:
@@ -40,9 +50,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.include_router(health.router)
-    app.include_router(auth.router)
-    app.include_router(students.router)
+    for module in (health, auth, students, rooms, devices, scan_logs, dashboard, ws):
+        app.include_router(module.router)
     return app
 
 

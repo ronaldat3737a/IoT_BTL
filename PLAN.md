@@ -196,7 +196,7 @@ Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang gi
 | 0 | Chốt mốc code hiện tại, dựng khung server/web, `.env.example` | Server và web khởi động được | Xong |
 | 1 | Models, migration, đăng nhập, lệnh tạo tài khoản, CRUD sinh viên, bảo vệ CCCD | Test API trên PostgreSQL | Xong |
 | 2 | MQTT, logic điểm danh, heartbeat, script giả lập | Test đủ 6 kết quả và 3 loại quét bằng script giả lập | Xong |
-| 3 | Phòng thi, thiết bị, nhật ký, WebSocket, dashboard | Test API, kiểm tra sự kiện WebSocket | Chưa làm |
+| 3 | Phòng thi, thiết bị, nhật ký, WebSocket, dashboard | Test API, kiểm tra sự kiện WebSocket | Xong |
 | 4 | Import Excel/CSV | Test file đổi thứ tự cột, thiếu cột, trùng dữ liệu, mất số 0 đầu | Chưa làm |
 | 5 | Web UI đầy đủ | Build và chạy thử cùng script giả lập | Chưa làm |
 | 6 | Firmware | Build, sau đó bạn nạp vào board | Chưa làm |
