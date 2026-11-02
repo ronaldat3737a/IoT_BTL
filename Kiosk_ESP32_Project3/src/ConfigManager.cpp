@@ -3,7 +3,7 @@
 ConfigManager::ConfigManager() {}
 
 bool ConfigManager::begin() {
-    return LittleFS.begin();
+    return LittleFS.begin(true);
 }
 
 void ConfigManager::readFile(const char* path, String &val) {

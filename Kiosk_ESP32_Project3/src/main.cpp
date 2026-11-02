@@ -59,13 +59,19 @@
 // --- KHÔNG CÒN SỬ DỤNG MODULE BỤI SDS011 ---
 
 // LED status indicator
-// LED_BUILTIN is defined in HardwareConfig.h
+// LED_BUILTIN (GPIO2) is defined by the board variant (esp32doit-devkit-v1)
 
 // --- GLOBAL OBJECTS (conditionally defined based on features) ---
 
 // OLED Display
 #if ENABLE_OLED_DISPLAY
-U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
+#if !defined(I2C_SDA_PIN) || !defined(I2C_SCL_PIN)
+#error "OLED can I2C_SDA_PIN va I2C_SCL_PIN trong HardwareConfig.h"
+#endif
+// Truyền chân I2C vào constructor: trên ESP32, u8g2.begin() sẽ gọi
+// Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN) thay vì Wire.begin() với chân mặc định của board.
+U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/U8X8_PIN_NONE,
+                                        /* clock=*/I2C_SCL_PIN, /* data=*/I2C_SDA_PIN);
 #endif
 
 // Configuration button
@@ -371,7 +377,8 @@ void setup() {
                          // configMgr.params
   }
 
-  // 3. Cấu hình OSD
+  // 3. Cấu hình OSD - u8g2.begin() khởi tạo I2C bằng Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN)
+  //    (chân truyền vào constructor ở đầu file)
   u8g2.begin();
   u8g2.setFont(VIETNAMESE_FONT);
 
@@ -381,7 +388,7 @@ void setup() {
   g_appState = STATE_BOOT;
   g_bootStartMs = millis();
 
-  // 6. Led mặc định  LED_BUILTIN = D4
+  // 6. Led mặc định  LED_BUILTIN = GPIO2
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, LOW);
 

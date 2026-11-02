@@ -1,2 +1,18 @@
-node_modules
-dist
+# 1. PlatformIO & VS Code
+.pio/
+.vscode/
+
+# 2. Python Backend (thư mục server)
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# 3. React Frontend (thư mục web_ui)
+node_modules/
+dist/
+.env
+
+# 4. OS Files
+.DS_Store
+Thumbs.db

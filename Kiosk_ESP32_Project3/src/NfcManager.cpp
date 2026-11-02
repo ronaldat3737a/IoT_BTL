@@ -1,5 +1,9 @@
 #include "NfcManager.h"
 
+#if !defined(SPI_SCK_PIN) || !defined(SPI_MISO_PIN) || !defined(SPI_MOSI_PIN)
+#error "NFC can SPI_SCK_PIN, SPI_MISO_PIN va SPI_MOSI_PIN trong HardwareConfig.h"
+#endif
+
 // Local MFRC522 instance
 MFRC522 mfrc522(SS_PIN, RST_PIN);  
 
@@ -15,9 +19,13 @@ static const unsigned long READ_COOLDOWN_MS = 2000;
 // Đầu đọc nay CHỈ ĐỌC UID, tuyệt đối không ghi dữ liệu lên thẻ.
 
 void nfc_init() {
-  SPI.begin();           // Initialize HW SPI bus (18, 19, 23)
-  mfrc522.PCD_Init();    // Initialize MFRC522 chip
-  Serial.println(F("[NFC/MFRC522] Initialized on SPI bus (CS:5, RST:32)"));
+  // Khởi tạo bus SPI với đúng chân trong HardwareConfig.h thay vì chân mặc định của board.
+  // Tham số ss chỉ được lưu lại (không bật hardware CS): MFRC522 tự điều khiển CS bằng digitalWrite.
+  // Phải là lần SPI.begin() đầu tiên: SPIClass::begin() bỏ qua các lần gọi sau.
+  SPI.begin(SPI_SCK_PIN, SPI_MISO_PIN, SPI_MOSI_PIN, NFC_SS_PIN);
+  mfrc522.PCD_Init();    // Initialize MFRC522 chip (CS/RST lấy từ constructor)
+  Serial.printf("[NFC/MFRC522] Initialized on SPI bus (SCK:%d, MISO:%d, MOSI:%d, CS:%d, RST:%d)\n",
+                SPI_SCK_PIN, SPI_MISO_PIN, SPI_MOSI_PIN, NFC_SS_PIN, NFC_RST_PIN);
 }
 
 void nfc_update() {

@@ -29,6 +29,11 @@ dist/
 .env
 .env.*
 !.env.example
+mqtt_secrets.h
+
+# --- Reference project (contains WiFi credentials and .env) ---
+FineDustMonitor-main/
+FineDustMonitor-main.zip
 
 # --- OS files ---
 .DS_Store

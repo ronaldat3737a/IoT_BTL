@@ -126,8 +126,10 @@
     #endif
 
     // GPIO pins
+    // Buzzer KHÔNG dùng GPIO12 (MTDI - strapping pin chọn điện áp flash): nếu module còi kéo
+    // chân này lên HIGH lúc reset, flash bị cấp 1.8V -> "flash read err" và khởi động lại liên tục.
     #ifndef BUZZER_PIN
-        #define BUZZER_PIN 12
+        #define BUZZER_PIN 25
     #endif
     #ifndef CFG_BUTTON_PIN
         #define CFG_BUTTON_PIN 4
