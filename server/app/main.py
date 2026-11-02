@@ -11,7 +11,7 @@ from .config import get_settings
 from .database import get_session_factory
 from .device_monitor import DeviceMonitor
 from .mqtt_service import MqttService
-from .routers import auth, dashboard, devices, health, rooms, scan_logs, students, ws
+from .routers import auth, dashboard, devices, health, rooms, scan_logs, student_import, students, ws
 from .ws_manager import manager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
@@ -50,7 +50,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for module in (health, auth, students, rooms, devices, scan_logs, dashboard, ws):
+    for module in (health, auth, student_import, students, rooms, devices, scan_logs, dashboard, ws):
         app.include_router(module.router)
     return app
 

@@ -166,6 +166,37 @@ class CccdOut(BaseModel):
     cccd: str
 
 
+class ImportRowIssue(BaseModel):
+    row: int
+    mssv: str | None
+    errors: list[str]
+    warnings: list[str]
+
+
+class ImportPreviewRow(BaseModel):
+    row: int
+    action: str
+    mssv: str
+    full_name: str
+    card_uid: str | None
+    cccd_masked: str | None
+    class_name: str | None
+    status: str
+
+
+class ImportResultOut(BaseModel):
+    dry_run: bool
+    total_rows: int
+    created: int
+    updated: int
+    error_rows: int
+    warning_rows: int
+    columns: dict[str, str]
+    ignored_columns: list[str]
+    issues: list[ImportRowIssue]
+    preview: list[ImportPreviewRow]
+
+
 class DeviceCreate(BaseModel):
     # Buffer topic của firmware là 64 byte nên DEVICE_ID tối đa 37 ký tự
     device_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,37}$")]
