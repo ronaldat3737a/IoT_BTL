@@ -56,10 +56,11 @@ ESP32 DOIT DevKit V1, RDM6300 (125 kHz, UART), MFRC522 (13.56 MHz, SPI), QR MH-E
 
 ```json
 {"action":"verify_result","status":"accepted","mssv":"...","name":"..."}
-{"action":"verify_result","status":"denied","message":"Not found|Not in room|Room closed|Device not assigned|Student blocked"}
+{"action":"verify_result","status":"denied","message":"Not found|Not in room|Room closed|Device not assigned|Student blocked|Server error"}
 ```
 
 - `req_id` là trường tùy chọn: thiết bị gửi kèm lượt quét, server trả lại đúng giá trị đó.
+- `MQTT_DEVICE_ID_PREFIX` giới hạn thiết bị được xử lý khi dùng broker chung.
 - Gói `startup` không retained và không chứa tên WiFi.
 - Server **luôn** trả lời lượt quét, kể cả khi thiết bị chưa gán phòng.
 - Thiết bị online nếu có heartbeat trong 90 giây gần nhất.
