@@ -160,7 +160,7 @@ IoT-IT4375/
 │   │   ├── scan_service.py      logic điểm danh
 │   │   ├── mqtt_service.py, ws_manager.py, import_service.py
 │   │   └── routers/             auth, students, rooms, devices, scans, dashboard, ws
-│   ├── alembic/, tests/
+│   ├── migrations/, tests/
 │   ├── tools/simulate_device.py giả lập rfid, qr, cccd, heartbeat
 │   └── requirements.txt, .env.example
 └── web_ui/
@@ -191,8 +191,8 @@ Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang gi
 
 | # | Nội dung | Cách kiểm tra | Trạng thái |
 |---|---|---|---|
-| 0 | Chốt mốc code hiện tại, dựng khung server/web, `.env.example` | Server và web khởi động được | Xong, chờ bạn xác nhận |
-| 1 | Models, migration, đăng nhập, lệnh tạo tài khoản, CRUD sinh viên, bảo vệ CCCD | Test API trên PostgreSQL | Chưa làm |
+| 0 | Chốt mốc code hiện tại, dựng khung server/web, `.env.example` | Server và web khởi động được | Xong |
+| 1 | Models, migration, đăng nhập, lệnh tạo tài khoản, CRUD sinh viên, bảo vệ CCCD | Test API trên PostgreSQL | Xong |
 | 2 | MQTT, logic điểm danh, heartbeat, script giả lập | Test đủ 6 kết quả và 3 loại quét bằng script giả lập | Chưa làm |
 | 3 | Phòng thi, thiết bị, nhật ký, WebSocket, dashboard | Test API, kiểm tra sự kiện WebSocket | Chưa làm |
 | 4 | Import Excel/CSV | Test file đổi thứ tự cột, thiếu cột, trùng dữ liệu, mất số 0 đầu | Chưa làm |

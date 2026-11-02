@@ -2,20 +2,23 @@ from tools import setup_local_db
 
 
 def test_render_env_fills_values_and_keeps_other_lines():
-    example = "# chu thich\nDATABASE_URL=old\nJWT_SECRET_KEY=\nCORS_ORIGINS=http://a\n# CCCD_FERNET_KEY=\n"
+    example = "# chu thich\nDATABASE_URL=old\nJWT_SECRET_KEY=\nCORS_ORIGINS=http://a\n# OTHER=\n"
 
-    result = setup_local_db.render_env(example, r"postgresql+psycopg://u:p\1@h:1/d", "jwt-value")
+    result = setup_local_db.render_env(
+        example,
+        {"DATABASE_URL": r"postgresql+psycopg://u:p\1@h:1/d", "JWT_SECRET_KEY": "jwt-value"},
+    )
 
     assert result == (
         "# chu thich\n"
         "DATABASE_URL=postgresql+psycopg://u:p\\1@h:1/d\n"
         "JWT_SECRET_KEY=jwt-value\n"
         "CORS_ORIGINS=http://a\n"
-        "# CCCD_FERNET_KEY=\n"
+        "# OTHER=\n"
     )
 
 
-def test_refuses_to_overwrite_existing_env_without_asking_password(tmp_path, monkeypatch, capsys):
+def test_refuses_to_overwrite_existing_env_without_asking_password(tmp_path, monkeypatch):
     env_path = tmp_path / ".env"
     env_path.write_text("giu nguyen", encoding="utf-8")
     monkeypatch.setattr(setup_local_db, "ENV_PATH", env_path)

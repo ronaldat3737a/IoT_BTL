@@ -4,7 +4,7 @@ Chạy trong thư mục server:
     .\\.venv\\Scripts\\python.exe tools\\setup_local_db.py
 
 Mật khẩu quản trị chỉ được dùng để kết nối, không được lưu lại. Mật khẩu của user
-ứng dụng và JWT secret được sinh ngẫu nhiên, chỉ ghi vào .env, không in ra màn hình.
+ứng dụng, JWT secret và khóa CCCD được sinh ngẫu nhiên, chỉ ghi vào .env, không in ra màn hình.
 """
 import argparse
 import getpass
@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import psycopg
+from cryptography.fernet import Fernet
 from psycopg import sql
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
@@ -21,15 +22,12 @@ ENV_PATH = SERVER_DIR / ".env"
 ENV_EXAMPLE_PATH = SERVER_DIR / ".env.example"
 
 
-def render_env(example_text: str, database_url: str, jwt_secret: str) -> str:
+def render_env(example_text: str, values: dict[str, str]) -> str:
     """Điền giá trị vào nội dung .env.example, giữ nguyên các dòng còn lại."""
-    # Dùng hàm thay thế để ký tự đặc biệt trong giá trị không bị hiểu là cú pháp regex
-    text = re.sub(
-        r"^DATABASE_URL=.*$", lambda _: f"DATABASE_URL={database_url}", example_text, flags=re.M
-    )
-    return re.sub(
-        r"^JWT_SECRET_KEY=.*$", lambda _: f"JWT_SECRET_KEY={jwt_secret}", text, flags=re.M
-    )
+    for name, value in values.items():
+        # Dùng hàm thay thế để ký tự đặc biệt trong giá trị không bị hiểu là cú pháp regex
+        example_text = re.sub(rf"^{name}=.*$", lambda _: f"{name}={value}", example_text, flags=re.M)
+    return example_text
 
 
 def ensure_role(connection, role: str, password: str) -> None:
@@ -111,13 +109,17 @@ def main(argv=None) -> int:
     ENV_PATH.write_text(
         render_env(
             ENV_EXAMPLE_PATH.read_text(encoding="utf-8"),
-            database_url,
-            secrets.token_urlsafe(48),
+            {
+                "DATABASE_URL": database_url,
+                "JWT_SECRET_KEY": secrets.token_urlsafe(48),
+                "CCCD_FERNET_KEY": Fernet.generate_key().decode(),
+                "CCCD_HMAC_KEY": secrets.token_urlsafe(48),
+            },
         ),
         encoding="utf-8",
     )
     print(f"- Đã tạo {ENV_PATH}")
-    print("Hoàn tất.")
+    print("Hoàn tất. Hãy sao lưu CCCD_FERNET_KEY và CCCD_HMAC_KEY ra nơi an toàn.")
     return 0
 
 

@@ -1,9 +1,13 @@
 """Điểm khởi động server:  python -m uvicorn app.main:app --reload"""
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routers import health
+from .routers import auth, health, students
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
 
 
 def create_app() -> FastAPI:
@@ -17,6 +21,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(students.router)
     return app
 
 

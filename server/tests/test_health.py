@@ -1,35 +1,39 @@
-import pytest
-from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
-from app.main import app
+from app import database
 from app.routers import health
 
 
-@pytest.fixture
-def client():
-    return TestClient(app)
-
-
-def test_health_ok_when_database_is_reachable(client, monkeypatch):
-    monkeypatch.setattr(health, "database_is_reachable", lambda: True)
-
-    response = client.get("/api/health")
+def test_health_ok_when_database_is_reachable(anonymous_client):
+    response = anonymous_client.get("/api/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "ok"}
+    assert response.json() == {"status": "ok", "database": "ok", "mqtt": "disabled"}
 
 
-def test_health_reports_unavailable_database_without_leaking_url(client):
-    response = client.get("/api/health")
+def test_health_reports_unavailable_database(anonymous_client, monkeypatch):
+    monkeypatch.setattr(health, "database_is_reachable", lambda: False)
+
+    response = anonymous_client.get("/api/health")
 
     assert response.status_code == 503
-    assert response.json() == {"status": "degraded", "database": "unavailable"}
-    assert "test_password" not in response.text
+    assert response.json() == {"status": "degraded", "database": "unavailable", "mqtt": "disabled"}
 
 
-def test_cors_allows_only_configured_origin(client):
+def test_database_error_log_does_not_leak_connection_string(monkeypatch, caplog):
+    unreachable = create_engine(
+        "postgresql+psycopg://user:secret-password-value@127.0.0.1:1/db",
+        connect_args={"connect_timeout": 1},
+    )
+    monkeypatch.setattr(database, "get_engine", lambda: unreachable)
+
+    assert database.database_is_reachable() is False
+    assert "secret-password-value" not in caplog.text
+
+
+def test_cors_allows_only_configured_origin(anonymous_client):
     def preflight(origin):
-        return client.options(
+        return anonymous_client.options(
             "/api/health",
             headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
         )

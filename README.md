@@ -35,12 +35,36 @@ python -m venv .venv
 Script hỏi mật khẩu của user `postgres` rồi tự làm các việc sau:
 
 - Tạo user `exam_app` và database `exam_attendance`.
-- Sinh mật khẩu ngẫu nhiên cho `exam_app` và `JWT_SECRET_KEY`.
+- Sinh ngẫu nhiên mật khẩu `exam_app`, `JWT_SECRET_KEY` và hai khóa CCCD.
 - Ghi các giá trị đó vào `server/.env`.
 
 Mặc định script dùng cổng `4567`. Nếu PostgreSQL của bạn ở cổng khác, thêm `--port 5432`. Script không ghi đè `server/.env` đã có.
 
 Không commit `server/.env`. Server sẽ từ chối khởi động nếu thiếu các giá trị bắt buộc.
+
+### Sao lưu khóa CCCD
+
+**Hãy sao lưu `CCCD_FERNET_KEY` và `CCCD_HMAC_KEY` trong `server/.env` ra nơi an toàn, ngoài thư mục project.**
+
+| Mất khóa | Hậu quả |
+|---|---|
+| `CCCD_FERNET_KEY` | Không đọc lại được mọi số CCCD đã lưu. Không có cách khôi phục, phải nhập lại CCCD của từng sinh viên |
+| `CCCD_HMAC_KEY` | Quét CCCD không còn nhận ra sinh viên, và không kiểm tra được trùng CCCD. Phải nhập lại CCCD |
+
+Không tự ý đổi hai khóa này khi database đã có dữ liệu, vì việc đổi khóa có hậu quả giống như mất khóa.
+
+### Tạo bảng và tài khoản giáo viên
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m app.cli create-user --email ban@example.com --name "Tên của bạn"
+```
+
+Không có trang đăng ký công khai. Tài khoản chỉ được tạo bằng lệnh trên. Quên mật khẩu thì dùng `reset-password`:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli reset-password --email ban@example.com
+```
 
 ### Khởi động
 
@@ -48,7 +72,7 @@ Không commit `server/.env`. Server sẽ từ chối khởi động nếu thiế
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-Mở `http://127.0.0.1:8000/api/health`. Kết quả đúng là `{"status":"ok","database":"ok"}`.
+Mở `http://127.0.0.1:8000/api/health`. Kết quả đúng có `"status":"ok"` và `"database":"ok"`.
 
 Nếu thấy `"database":"unavailable"`, hãy kiểm tra lại `DATABASE_URL` và dịch vụ PostgreSQL.
 
@@ -57,6 +81,8 @@ Nếu thấy `"database":"unavailable"`, hãy kiểm tra lại `DATABASE_URL` v�
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
+
+Test chạy trên PostgreSQL thật, trong một schema tạm được xóa sau mỗi lần chạy, nên không đụng tới dữ liệu của bạn.
 
 ## 2. Chạy web
 
