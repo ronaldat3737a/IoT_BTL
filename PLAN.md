@@ -1,6 +1,8 @@
 # Kế hoạch: Hệ thống điểm danh phòng thi bằng thiết bị IoT
 
-**Trạng thái:** chờ duyệt. Chưa có dòng code nào được viết theo kế hoạch này.
+**Trạng thái:** đã duyệt. Làm trên nhánh `feature/exam-attendance`, xem tiến độ ở mục 8.
+
+**Mốc để quay lại:** commit `d36b9db` trên `main` (bản nhắc lịch hẹn).
 
 ## 1. Mục tiêu và phạm vi
 
@@ -47,8 +49,9 @@ React + Vite (web giáo viên)
    | 1 | Thiết bị chưa đăng ký hoặc chưa gán phòng | `Device not assigned` |
    | 2 | Phòng đang đóng | `Room closed` |
    | 3 | Không tìm thấy sinh viên, hoặc dữ liệu sai định dạng | `Not found` |
-   | 4 | Sinh viên không thuộc phòng | `Not in room` |
-   | 5 | Hợp lệ | `accepted` |
+   | 4 | Sinh viên bị chặn (`status`) | `Student blocked` |
+   | 5 | Sinh viên không thuộc phòng | `Not in room` |
+   | 6 | Hợp lệ | `accepted` |
 
 3. Server ghi nhật ký quét, **luôn trả lời** trên topic `cmd`, rồi đẩy sự kiện qua WebSocket.
 4. Firmware hiển thị kết quả, hoặc báo lỗi nếu quá 5 giây không có phản hồi.
@@ -80,9 +83,10 @@ Quét lại khi đã điểm danh vẫn trả `accepted`, nhưng giữ nguyên t
 
 ```json
 {"action":"verify_result","status":"accepted","mssv":"...","name":"..."}
-{"action":"verify_result","status":"denied","message":"Not found|Not in room|Room closed|Device not assigned"}
+{"action":"verify_result","status":"denied","message":"Not found|Not in room|Room closed|Device not assigned|Student blocked"}
 ```
 
+- `req_id` là trường tùy chọn: firmware gửi kèm lượt quét, server trả lại đúng giá trị đó để firmware bỏ qua phản hồi đến muộn.
 - `DEVICE_ID` chỉ gồm chữ, số, `_`, `-`, tối đa 37 ký tự, vì buffer topic của firmware là 64 byte.
 - Server nhận ra chuỗi CCCD trên topic `qr` (12 chữ số, có thể kèm phần sau dấu `|`), chỉ giữ số CCCD và xử lý như một lượt quét `cccd`.
 
@@ -119,7 +123,7 @@ Thẻ căn cước mẫu mới có thể có định dạng khác. Quy tắc s�
 - Danh sách và bảng chỉ trả về dạng che `********1234`.
 - Số đầy đủ chỉ lấy qua API chi tiết riêng, khi giáo viên đã đăng nhập bấm xem. Mỗi lần xem đều được ghi log (không kèm số CCCD).
 - Không ghi địa chỉ, ngày sinh, chuỗi QR thô vào database hay log của server.
-- Cách lưu xem câu hỏi Q2.
+- Lưu bằng mã hóa Fernet, kèm giá trị HMAC để tra cứu và kiểm tra trùng. Khóa nằm trong `.env`. README phải nhắc sao lưu khóa và nêu hậu quả khi mất khóa: không đọc lại được CCCD đã lưu.
 
 ### Import Excel/CSV
 
@@ -169,7 +173,9 @@ IoT-IT4375/
 
 | File | Thay đổi |
 |---|---|
-| `MqttManager.h/.cpp` | Thêm topic `cccd`, `heartbeat`; hàm `publishCccd`, `publishHeartbeat`; JSON đúng giao tiếp; đọc `message`; bỏ thông tin MQTT hard-code |
+| `MqttManager.h/.cpp` | Thêm topic `cccd`, `heartbeat`; hàm `publishCccd`, `publishHeartbeat`; JSON đúng giao tiếp; đọc `message`; gói `startup` không retained và không chứa tên WiFi |
+| `mqtt_secrets.h` (không commit), `mqtt_secrets.example.h` | Thông tin broker thay cho giá trị hard-code. `DEVICE_ID` lấy từ đây hoặc từ cấu hình hiện có |
+| `NfcManager.cpp` | RC522 gửi UID lên topic `rfid`. Bỏ qua UID ngẫu nhiên (4 byte, bắt đầu bằng `0x08`) và thẻ ISO 14443-4: không gửi lên server, OLED hiện "Hay quet ma QR tren CCCD". Không ghi dữ liệu lên thẻ, không dùng cách kiểm tra clone bằng ghi đè block 0 của project mẫu |
 | `QrManager.cpp` | Giữ lại byte thô để in Serial, vì bộ lọc `isPrintable` hiện tại làm mất tiếng Việt |
 | `main.cpp` | Phân loại QR 3 dạng; "QR không hợp lệ" trên OLED (hiện chỉ in Serial); gửi heartbeat mỗi 30 giây trong `loop()`; hiển thị kết quả điểm danh |
 | `OledBackdrop.h/.cpp` | Màn hình chấp nhận (họ tên, MSSV) và từ chối theo từng lý do. Tiêu đề `Khong co lich hen!` được thay thế |
@@ -183,16 +189,18 @@ IoT-IT4375/
 
 Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang giai đoạn sau.
 
-| # | Nội dung | Cách kiểm tra |
-|---|---|---|
-| 0 | Chốt mốc code hiện tại, dựng khung server/web, `.env.example` | Server và web khởi động được |
-| 1 | Models, migration, đăng nhập, CRUD sinh viên, bảo vệ CCCD | Test API trên PostgreSQL |
-| 2 | MQTT, logic điểm danh, heartbeat, script giả lập | Test đủ 5 kết quả và 3 loại quét bằng script giả lập |
-| 3 | Phòng thi, thiết bị, nhật ký, WebSocket, dashboard | Test API, kiểm tra sự kiện WebSocket |
-| 4 | Import Excel/CSV | Test file đổi thứ tự cột, thiếu cột, trùng dữ liệu, mất số 0 đầu |
-| 5 | Web UI đầy đủ | Build và chạy thử cùng script giả lập |
-| 6 | Firmware | Build, sau đó bạn nạp vào board |
-| 7 | Thử toàn hệ thống với phần cứng thật, kiểm tra QR CCCD thật, hoàn thiện README tiếng Việt | Theo checklist trong README |
+| # | Nội dung | Cách kiểm tra | Trạng thái |
+|---|---|---|---|
+| 0 | Chốt mốc code hiện tại, dựng khung server/web, `.env.example` | Server và web khởi động được | Xong, chờ bạn xác nhận |
+| 1 | Models, migration, đăng nhập, lệnh tạo tài khoản, CRUD sinh viên, bảo vệ CCCD | Test API trên PostgreSQL | Chưa làm |
+| 2 | MQTT, logic điểm danh, heartbeat, script giả lập | Test đủ 6 kết quả và 3 loại quét bằng script giả lập | Chưa làm |
+| 3 | Phòng thi, thiết bị, nhật ký, WebSocket, dashboard | Test API, kiểm tra sự kiện WebSocket | Chưa làm |
+| 4 | Import Excel/CSV | Test file đổi thứ tự cột, thiếu cột, trùng dữ liệu, mất số 0 đầu | Chưa làm |
+| 5 | Web UI đầy đủ | Build và chạy thử cùng script giả lập | Chưa làm |
+| 6 | Firmware | Build, sau đó bạn nạp vào board | Chưa làm |
+| 7 | Dựng Mosquitto có mật khẩu bằng Docker (ESP32 nối qua IP LAN của laptop), thử toàn hệ thống với phần cứng thật, kiểm tra QR CCCD thật, hoàn thiện README tiếng Việt | Theo checklist trong README | Chưa làm |
+
+**Dữ liệu khi thử:** giai đoạn 0–5 dùng `mqtt.toolhub.app` với dữ liệu **giả**. Không đưa CCCD thật lên broker này.
 
 ## 9. Điều kiện môi trường
 
@@ -207,23 +215,23 @@ Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang gi
 
 ## 10. Rủi ro đã phát hiện
 
-1. **CCCD đi qua broker dùng chung, không mã hóa.** `mqtt.toolhub.app:1883` dùng tài khoản `demo` và không có TLS. Ai có tài khoản này đều có thể đọc số CCCD, họ tên và MSSV đang truyền. Xem Q1.
-2. **Lệnh `reboot` không xác thực.** Bất kỳ ai publish được vào topic `cmd` đều khởi động lại được thiết bị. Tương tự, gói `startup` được giữ lại (retained) trên broker và chứa tên WiFi, địa chỉ MAC. Xem Q1.
-3. **Thiết bị chưa mở khóa sẽ hiện offline.** Firmware hoãn kết nối MQTT tới khi nhập mật khẩu nút bấm, nên không có heartbeat trong thời gian đó. Xem Q8.
+1. **CCCD đi qua broker dùng chung, không mã hóa.** `mqtt.toolhub.app:1883` dùng tài khoản `demo` và không có TLS. Vì vậy chỉ dùng dữ liệu giả cho tới khi có Mosquitto riêng ở giai đoạn 7.
+2. **Lệnh `reboot` không xác thực.** Bất kỳ ai publish được vào topic `cmd` đều khởi động lại được thiết bị. Mosquitto có mật khẩu sẽ hạn chế việc này.
+3. **Thiết bị chưa mở khóa sẽ hiện offline.** Firmware hoãn kết nối MQTT tới khi nhập mật khẩu nút bấm. README phải ghi chú điều này.
 4. **Tín hiệu WiFi yếu** (`rssi` -79 đến -81 trong lần thử trước) có thể gây lỗi quá 5 giây. Đây là vấn đề lắp đặt, không phải lỗi code.
+5. **Repo GitHub đang công khai.** Không commit dữ liệu thật hoặc bí mật. Lịch sử git đã có `server/kiosk.db` (dữ liệu mẫu) và `.venv`.
+6. **Giá trị mặc định trong code:** `MqttManager.h` có `demo`/`demo` (bỏ ở giai đoạn 6), `WiFiSelfEnroll.h` có mật khẩu WiFi cấu hình `12345678`.
 
-## 11. Câu hỏi cần bạn quyết định
+## 11. Các quyết định đã chốt
 
-Chỉ cần trả lời "đồng ý theo đề xuất" nếu không muốn đổi.
-
-| # | Câu hỏi | Đề xuất |
+| # | Vấn đề | Quyết định |
 |---|---|---|
-| Q1 | Dùng broker nào? | **Broker riêng Mosquitto có mật khẩu** khi dùng CCCD thật. `mqtt.toolhub.app` chỉ dùng với dữ liệu giả. Nếu buộc phải dùng broker chung: bỏ lệnh `reboot` và gói `startup` |
-| Q2 | Lưu CCCD thế nào? | **Mã hóa trong database** (Fernet), kèm giá trị HMAC để tra cứu và kiểm tra trùng. Khóa nằm trong `.env`; mất khóa thì không đọc lại được CCCD |
-| Q3 | RC522 đang có trong mạch nhưng không có trong giao tiếp mới. Xử lý thế nào? | **Giữ hoạt động, gửi UID lên topic `rfid`**, không đổi đấu nối. Lưu ý mỗi sinh viên chỉ có một `card_uid`, trong khi cùng một thẻ đọc ở hai đầu đọc sẽ ra hai UID khác nhau |
-| Q4 | Có giữ `req_id` không? Giao tiếp mới không có trường này, nên phản hồi đến muộn có thể bị gán nhầm cho sinh viên quét sau | **Giữ như trường tùy chọn:** firmware gửi kèm, server trả lại. Bản tin vẫn đúng các trường bạn đã định nghĩa |
-| Q5 | Sinh viên `status` bị chặn thì sao? 4 lý do từ chối hiện có không bao gồm trường hợp này | **Thêm lý do `Student blocked`** và từ chối điểm danh |
-| Q6 | Tài khoản giáo viên tạo thế nào? | **Không mở đăng ký công khai.** Tạo bằng lệnh quản trị trên server |
-| Q7 | Xử lý code nhắc lịch hẹn hiện tại trong `server/` và `web_ui/` thế nào? | **Thay thế tại chỗ trên nhánh mới `feature/exam-attendance`.** Trước đó commit các thay đổi đang có để làm mốc (kể cả `WIRING.md`, `hardware/` vốn chưa từng được commit). `kiosk.db` cũ được giữ nguyên, không xóa |
-| Q8 | Thiết bị có được kết nối MQTT khi chưa mở khóa không? | **Giữ như hiện tại**, vì kết nối có thể chặn việc đọc nút bấm. Web sẽ hiện offline cho tới khi mở khóa |
-| Q9 | Firmware lấy thông tin broker từ đâu? Firmware không đọc được biến môi trường lúc chạy | **File `mqtt_secrets.h` không commit**, kèm file mẫu `mqtt_secrets.example.h` |
+| Q1 | Broker | Giai đoạn 0–5 dùng `mqtt.toolhub.app` với dữ liệu giả. Trước giai đoạn 7 dựng Mosquitto có mật khẩu bằng Docker, ESP32 nối qua IP LAN của laptop, có hướng dẫn trong README. Với mọi broker: gói `startup` không retained và không chứa tên WiFi |
+| Q2 | Lưu CCCD | Fernet + HMAC. README nhắc sao lưu khóa và hậu quả khi mất khóa |
+| Q3 | RC522 | Giữ hoạt động, gửi UID lên topic `rfid`. Bỏ qua UID ngẫu nhiên và thẻ ISO 14443-4, hiện "Hay quet ma QR tren CCCD". Không chép đoạn kiểm tra clone ghi đè block 0 của project mẫu |
+| Q4 | `req_id` | Trường tùy chọn |
+| Q5 | Sinh viên bị chặn | Từ chối với lý do `Student blocked` |
+| Q6 | Tài khoản giáo viên | Không mở đăng ký công khai, tạo bằng lệnh quản trị |
+| Q7 | Code cũ | Thay thế tại chỗ trên nhánh `feature/exam-attendance`, sau khi đã có commit mốc. `kiosk.db` giữ nguyên, nằm trong `.gitignore` |
+| Q8 | MQTT khi chưa mở khóa | Giữ như hiện tại. README ghi chú web hiện offline cho tới khi mở khóa thiết bị |
+| Q9 | Thông tin broker của firmware | `mqtt_secrets.h` (không commit) và `mqtt_secrets.example.h`. `DEVICE_ID` lấy từ đây hoặc từ cấu hình hiện có |

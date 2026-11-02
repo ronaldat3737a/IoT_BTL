@@ -2,7 +2,7 @@
 
 ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR CCCD, gửi qua MQTT tới server FastAPI + PostgreSQL. Giáo viên quản lý trên web React + Vite, cập nhật real-time qua WebSocket.
 
-**Tiến độ và các quyết định còn mở: xem [PLAN.md](PLAN.md).** Hiện kế hoạch **đang chờ duyệt**: chưa code theo kế hoạch khi người dùng chưa duyệt.
+**Tiến độ và các quyết định đã chốt: xem [PLAN.md](PLAN.md).** Làm trên nhánh `feature/exam-attendance`. Mốc để quay lại: commit `d36b9db` trên `main`. Repo GitHub đang công khai: không commit dữ liệu thật hoặc bí mật.
 
 ## Quy tắc bắt buộc
 
@@ -13,7 +13,9 @@ ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR CCCD, gửi qua MQTT t
   - Danh sách chỉ hiện dạng che `********1234`; số đầy đủ chỉ hiện ở trang chi tiết.
   - Không ghi CCCD đầy đủ hoặc chuỗi QR thô vào log hay `scan_logs` của server.
   - Chỉ in QR thô ra Serial khi bật cờ `DEBUG_QR_RAW`.
-- **Không hard-code bí mật.** Broker, user, password, JWT secret đều lấy từ biến môi trường. Không commit `.env`.
+- **Không hard-code bí mật.** Server đọc broker, user, password, JWT secret, khóa CCCD từ biến môi trường. Firmware đọc từ `mqtt_secrets.h`. Không commit `.env`, `mqtt_secrets.h`, `kiosk.db`.
+- **Không dùng CCCD thật** trên broker `mqtt.toolhub.app`. Giai đoạn 0–5 chỉ dùng dữ liệu giả.
+- **RC522 chỉ đọc UID, không ghi lên thẻ.** Không dùng cách kiểm tra clone bằng ghi đè block 0 của project mẫu.
 - **Làm từng giai đoạn:** xong mỗi giai đoạn thì chạy thử và báo kết quả. Chỉ commit khi người dùng yêu cầu.
 - **Firmware sửa tối thiểu,** giữ cấu trúc hiện có và cơ chế non-blocking trong `loop()`.
 
@@ -22,8 +24,9 @@ ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR CCCD, gửi qua MQTT t
 | Đường dẫn | Nội dung |
 |---|---|
 | `Kiosk_ESP32_Project3/src` | Firmware ESP32 (PlatformIO, Arduino) |
-| `server/` | FastAPI, SQLAlchemy, paho-mqtt. Hiện vẫn là code nhắc lịch hẹn cũ, sẽ được thay |
-| `web_ui/` | React + Vite. Hiện vẫn là code nhắc lịch hẹn cũ, sẽ được thay |
+| `server/app` | FastAPI, SQLAlchemy, paho-mqtt |
+| `server/tests` | Test bằng pytest |
+| `web_ui/src` | React + Vite + Tailwind |
 
 ## Phần cứng
 
@@ -32,6 +35,7 @@ ESP32 DOIT DevKit V1, RDM6300 (125 kHz, UART), MFRC522 (13.56 MHz, SPI), QR MH-E
 ## Nhận diện sinh viên
 
 - **RDM6300:** chỉ có UID, tra theo `card_uid`.
+- **RC522:** gửi UID lên topic `rfid`. Bỏ qua UID ngẫu nhiên (4 byte, bắt đầu bằng `0x08`) và thẻ ISO 14443-4: không gửi lên server, OLED hiện "Hay quet ma QR tren CCCD".
 - **QR, firmware phân loại:**
   - `^\d{12}(\|.*)?$` là CCCD. Chuỗi gốc có dạng `SốCCCD|SốCMND|HọTên|NgàySinh|GiớiTính|ĐịaChỉ|NgàyCấp`. Chỉ lấy 12 chữ số đầu, gửi lên topic `cccd`.
   - `https://ctsv.hust.edu.vn/#/card/<MSSV>/<Họ_Tên>` là link thẻ sinh viên, gửi lên topic `qr`.
@@ -52,9 +56,11 @@ ESP32 DOIT DevKit V1, RDM6300 (125 kHz, UART), MFRC522 (13.56 MHz, SPI), QR MH-E
 
 ```json
 {"action":"verify_result","status":"accepted","mssv":"...","name":"..."}
-{"action":"verify_result","status":"denied","message":"Not found|Not in room|Room closed|Device not assigned"}
+{"action":"verify_result","status":"denied","message":"Not found|Not in room|Room closed|Device not assigned|Student blocked"}
 ```
 
+- `req_id` là trường tùy chọn: thiết bị gửi kèm lượt quét, server trả lại đúng giá trị đó.
+- Gói `startup` không retained và không chứa tên WiFi.
 - Server **luôn** trả lời lượt quét, kể cả khi thiết bị chưa gán phòng.
 - Thiết bị online nếu có heartbeat trong 90 giây gần nhất.
 - Server tự nhận ra chuỗi CCCD nếu bị gửi nhầm vào topic `qr`.
@@ -70,7 +76,17 @@ cd Kiosk_ESP32_Project3
 & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" device monitor --port COM3
 ```
 
-Lệnh chạy server và web sẽ được cập nhật tại đây sau khi có code mới.
+```powershell
+# Server: cần server/.env, xem server/.env.example
+cd server
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m pytest
+
+# Web
+cd web_ui
+npm run dev
+npm run build
+```
 
 ## Môi trường
 
