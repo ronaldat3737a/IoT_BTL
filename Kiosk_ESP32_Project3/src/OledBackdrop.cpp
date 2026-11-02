@@ -272,23 +272,21 @@ void showSettingsPage(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
 }
 
 // ============================================================================
-// [MỚI] GIAO DIỆN NHẮC LỊCH HẸN
+// [MỚI] GIAO DIỆN ĐIỂM DANH
 // ----------------------------------------------------------------------------
-// Bố cục 128x64 (đã căn theo metric thật của font U8g2):
-//   y  0..15 : Dòng 1 - "Xin chao, <Tên>"  unifont tiếng Việt (cao 16px, baseline 14)
-//   y 17     : đường kẻ ngang
-//   y 20..32 : Dòng 2 - "Gio hen: <time>"  7x13B (baseline 31)
-//   y 36..48 : Dòng 3 - "STT: <queue>"     7x13B (baseline 47)
-//   y 53     : đường kẻ ngang
-//   y 56..63 : Dòng 4 - "<msg>"            5x8 font nhỏ (baseline 63)
+// Bố cục màn hình đã điểm danh 128x64 (đã căn theo metric thật của font U8g2):
+//   y  3..15 : "Da diem danh"  7x13B (baseline 13)
+//   y 18     : đường kẻ ngang
+//   y 24..39 : Họ tên          unifont tiếng Việt (cao 16px, baseline 38)
+//   y 48..60 : "MSSV: <mssv>"  7x13B (baseline 58)
 //
-// Dòng 1 và dòng 4 nằm gọn trong các "tile row" 8px của SH1106 (dòng 1 = tile 0-1,
-// dòng 4 = tile 7) nên khi chữ quá dài có thể chạy chữ (marquee) bằng
-// updateDisplayArea(): chỉ gửi 256/128 byte qua I2C (~3-6ms) thay vì cả 1KB (~25ms).
+// Dòng họ tên và dòng chữ nhỏ ở đáy màn hình từ chối nằm gọn trong các "tile row" 8px
+// của SH1106 (họ tên = tile 3-4, chữ nhỏ = tile 7) nên khi chữ quá dài có thể chạy chữ
+// (marquee) bằng updateDisplayArea(): chỉ gửi 256/128 byte qua I2C (~3-6ms) thay vì cả 1KB (~25ms).
 // ============================================================================
 
-#define APPT_NAME_FONT  u8g2_font_unifont_t_vietnamese2 // Dòng 1: tên có dấu
-#define APPT_INFO_FONT  u8g2_font_7x13B_tr              // Dòng 2-3, tiêu đề
+#define APPT_NAME_FONT  u8g2_font_unifont_t_vietnamese2 // Họ tên có dấu
+#define APPT_INFO_FONT  u8g2_font_7x13B_tr              // Tiêu đề, MSSV
 #define APPT_MID_FONT   u8g2_font_6x12_tr               // Font dự phòng khi chuỗi dài
 #define APPT_SMALL_FONT u8g2_font_5x8_tr                // Dòng 4: msg (font nhỏ)
 
@@ -684,41 +682,29 @@ void updateProcessingProgress(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
 // Màn hình kết quả
 // ----------------------------------------------------------------------------
 
-void showAppointmentLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
-                           const String &studentName, const String &appointmentTime,
-                           const String &queueNumber, const String &message) {
+void showAttendanceAcceptedLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
+                                  const String &studentName, const String &mssv) {
   stopOledAnimations();
   u8g2.clearBuffer();
 
-  // Dòng 1: "Xin chao, <Tên SV>" - giữ nguyên dấu tiếng Việt, tự chạy chữ nếu dài.
+  drawFittedLine(u8g2, 13, "Da diem danh", true);
+  u8g2.drawHLine(0, 18, OLED_W);
+
+  // Họ tên giữ nguyên dấu tiếng Việt, tự chạy chữ nếu dài (tile row 3-4, tức y 24-39).
   // Tên dạng NFD (chữ + dấu tổ hợp rời) sẽ bị unifont vẽ mỗi dấu thành 1 ô riêng
-  // -> chuyển sang không dấu cho dễ đọc. Dạng NFC (thông dụng) giữ nguyên dấu.
+  // -> chuyển sang không dấu cho dễ đọc. Dạng NFC (server luôn gửi dạng này) giữ nguyên dấu.
   const String name = hasCombiningMarks(studentName) ? vnToAscii(studentName) : studentName;
-  const String greeting = name.length() > 0 ? String("Xin chao, ") + name : String("Xin chao!");
-  marqueeSetup(u8g2, s_lineTop, greeting, APPT_NAME_FONT, true, 14, 0, 2, false);
+  marqueeSetup(u8g2, s_lineTop, name, APPT_NAME_FONT, true, 38, 3, 2, true);
   marqueeDraw(u8g2, s_lineTop);
 
-  u8g2.drawHLine(0, 17, OLED_W);
-
-  // Dòng 2: Giờ hẹn (font ASCII -> bỏ dấu để chắc chắn hiển thị được)
-  const String timeText =
-      appointmentTime.length() > 0 ? vnToAscii(appointmentTime) : String("--:--");
-  drawFittedLine(u8g2, 31, String("Gio hen: ") + timeText, false);
-
-  // Dòng 3: Số thứ tự
-  const String queueText = queueNumber.length() > 0 ? vnToAscii(queueNumber) : String("--");
-  drawFittedLine(u8g2, 47, String("STT: ") + queueText, false);
-
-  u8g2.drawHLine(0, 53, OLED_W);
-
-  // Dòng 4: msg - font nhỏ 5x8, tự chạy chữ nếu dài hơn ~24 ký tự
-  marqueeSetup(u8g2, s_lineBottom, vnToAscii(message), APPT_SMALL_FONT, false, 63, 7, 1, false);
-  marqueeDraw(u8g2, s_lineBottom);
+  if (mssv.length() > 0) {
+    drawFittedLine(u8g2, 58, String("MSSV: ") + vnToAscii(mssv), true);
+  }
 
   u8g2.sendBuffer();
 }
 
-void showNoAppointmentLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2, const String &message) {
+void showDeniedLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2, const String &reason, const String &detail) {
   stopOledAnimations();
   u8g2.clearBuffer();
 
@@ -729,10 +715,10 @@ void showNoAppointmentLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2, const Str
   u8g2.drawLine(70, 10, 58, 22);
   u8g2.drawLine(71, 10, 59, 22);
 
-  drawFittedLine(u8g2, 45, "Khong co lich hen!", true);
+  drawFittedLine(u8g2, 45, vnToAscii(reason), true);
 
-  // Lý do từ backend (nếu có) - font nhỏ ở đáy màn hình
-  marqueeSetup(u8g2, s_lineBottom, vnToAscii(message), APPT_SMALL_FONT, false, 63, 7, 1, true);
+  // Hướng dẫn - font nhỏ ở đáy màn hình
+  marqueeSetup(u8g2, s_lineBottom, vnToAscii(detail), APPT_SMALL_FONT, false, 63, 7, 1, true);
   marqueeDraw(u8g2, s_lineBottom);
 
   u8g2.sendBuffer();

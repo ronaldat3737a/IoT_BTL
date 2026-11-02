@@ -135,7 +135,7 @@ static bool g_ignoreBootGesture = false;         // Bỏ thao tác bắt đầu 
 static const unsigned long BOOT_GESTURE_QUIET_MS = 400;
 
 // ============================================================================
-// [MỚI] STATE MACHINE KIỂM TRA THẺ / NHẮC LỊCH HẸN (NON-BLOCKING)
+// [MỚI] STATE MACHINE KIỂM TRA THẺ / ĐIỂM DANH (NON-BLOCKING)
 // ----------------------------------------------------------------------------
 // Trước đây handleCardCheck()/handleQrCardCheck() dùng
 //     while (millis() - startWait < 5000) { mqttMgr.loop(); delay(10); }
@@ -146,7 +146,7 @@ static const unsigned long BOOT_GESTURE_QUIET_MS = 400;
 //
 //   CHECK_IDLE ──(quét thẻ hợp lệ + publish OK)──> CHECK_WAITING
 //   CHECK_IDLE ──(publish lỗi: mất MQTT)─────────> CHECK_SHOWING_RESULT (màn hình lỗi)
-//   CHECK_WAITING ──(nhận verify_result)─────────> CHECK_SHOWING_RESULT (lịch hẹn / từ chối)
+//   CHECK_WAITING ──(nhận verify_result)─────────> CHECK_SHOWING_RESULT (đã điểm danh / từ chối)
 //   CHECK_WAITING ──(quá MQTT_RESPONSE_TIMEOUT_MS)> CHECK_SHOWING_RESULT (màn hình timeout)
 //   CHECK_SHOWING_RESULT ──(hết giờ / bấm nút)───> CHECK_IDLE (vẽ lại màn hình theo g_mode)
 //   CHECK_SHOWING_RESULT ──(quét thẻ KHÁC, kết quả đã hiện ≥ 2.5s)──> bắt đầu lượt mới ngay
@@ -159,7 +159,7 @@ static const unsigned long BOOT_GESTURE_QUIET_MS = 400;
 enum CheckState : uint8_t {
   CHECK_IDLE = 0,       // Rảnh: màn hình hiển thị theo g_mode, sẵn sàng nhận thẻ
   CHECK_WAITING,        // Đã publish lên MQTT, đang chờ gói verify_result
-  CHECK_SHOWING_RESULT  // Đang hiển thị kết quả (lịch hẹn / từ chối / lỗi)
+  CHECK_SHOWING_RESULT  // Đang hiển thị kết quả (đã điểm danh / từ chối / lỗi)
 };
 
 enum ScanSource : uint8_t { SRC_RFID = 0, SRC_NFC, SRC_QR };
@@ -174,7 +174,7 @@ struct PendingScan {
 };
 
 static const unsigned long MQTT_RESPONSE_TIMEOUT_MS = 5000;  // Thời gian chờ server (như bản cũ)
-static const unsigned long RESULT_ACCEPTED_MIN_MS = 6000;    // Lịch hẹn 4 dòng -> cho đọc lâu hơn
+static const unsigned long RESULT_ACCEPTED_MIN_MS = 6000;    // Họ tên + MSSV -> cho đọc lâu hơn
 static const unsigned long RESULT_MAX_MS = 12000;            // Trần thời gian khi tên/msg phải chạy chữ
 static const unsigned long RESULT_DENIED_MS = 3000;
 static const unsigned long RESULT_ERROR_MS = 2500;
@@ -322,25 +322,54 @@ static bool isPlainStudentId(const String &qrPayload) {
   return true;
 }
 
+enum QrKind : uint8_t { QR_INVALID = 0, QR_CCCD, QR_HUST_URL, QR_MSSV };
+
+static const size_t CCCD_DIGITS = 12;
+
+/**
+ * QR trên CCCD: "SốCCCD|SốCMND|HọTên|NgàySinh|GiớiTính|ĐịaChỉ|NgàyCấp".
+ * Chỉ lấy 12 chữ số đầu. Phần còn lại (địa chỉ, ngày sinh...) không được giữ hay gửi đi.
+ */
+static bool parseCccdPayload(const String &qrPayload, String &cccdOut) {
+  if (qrPayload.length() < CCCD_DIGITS)
+    return false;
+  for (size_t i = 0; i < CCCD_DIGITS; i++) {
+    if (!isDigit(qrPayload.charAt(i)))
+      return false;
+  }
+  if (qrPayload.length() > CCCD_DIGITS && qrPayload.charAt(CCCD_DIGITS) != '|')
+    return false;
+  cccdOut = qrPayload.substring(0, CCCD_DIGITS);
+  return true;
+}
+
+/** Dạng che để in log và làm khoá chống lặp, không để số CCCD đầy đủ lọt ra Serial. */
+static String maskCccd(const String &cccd) {
+  return String("********") + cccd.substring(CCCD_DIGITS - 4);
+}
+
 /**
  * [MỚI] Nhận dạng QR hợp lệ (dùng chung cho lần quét mới và lượt lấy ra từ hàng chờ).
- *   Kiểu 1 — URL thẻ HUST:  https://ctsv.hust.edu.vn/#/card/MSSV/Ten
- *   Kiểu 2 — MSSV thuần:    chuỗi 6-10 chữ số (ví dụ: 20210001)
+ *   CCCD:         12 chữ số, có thể kèm phần sau dấu |
+ *   URL thẻ HUST: https://ctsv.hust.edu.vn/#/card/MSSV/Ten
+ *   MSSV thuần:   chuỗi 6-10 chữ số (ví dụ: 20210001)
+ * @param idOut Số CCCD hoặc MSSV
+ * @param nameOut Tên trong URL thẻ HUST, các dạng khác để rỗng (sẽ lấy từ backend)
  */
-static bool parseQrPayload(const String &qrPayload, bool &isHustUrl, String &studentIdOut,
-                           String &nameOut) {
-  isHustUrl = parseHustCardUrl(qrPayload, studentIdOut, nameOut);
-  if (isHustUrl)
-    return true;
-
+static QrKind parseQrPayload(const String &qrPayload, String &idOut, String &nameOut) {
   String trimmed = qrPayload;
   trimmed.trim();
+  nameOut = "";
+
+  if (parseCccdPayload(trimmed, idOut))
+    return QR_CCCD;
+  if (parseHustCardUrl(trimmed, idOut, nameOut))
+    return QR_HUST_URL;
   if (isPlainStudentId(trimmed)) {
-    studentIdOut = trimmed;
-    nameOut = ""; // Chưa biết tên — sẽ lấy từ backend
-    return true;
+    idOut = trimmed;
+    return QR_MSSV;
   }
-  return false;
+  return QR_INVALID;
 }
 
 static bool parseHustCardUrlToJson(const String &qrPayload, String &jsonOut) {
@@ -580,7 +609,7 @@ static bool acceptNewScan(const String &scanKey, ScanSource source, const String
   }
 
   // 3. Máy đang bận -> xếp hàng. Kết quả vừa hiện được giữ tối thiểu PENDING_MIN_RESULT_MS
-  //    để sinh viên trước kịp đọc giờ hẹn / STT (trước đây lượt mới đè ngay lập tức).
+  //    để sinh viên trước kịp đọc kết quả (trước đây lượt mới đè ngay lập tức).
   unsigned long minShowMs = PENDING_MIN_RESULT_MS;
   if (minShowMs > g_resultDisplayMs)
     minShowMs = g_resultDisplayMs;
@@ -662,14 +691,28 @@ static void startWaitingForResult(bool published, const char *sourceLabel,
   enterCheckState(CHECK_WAITING);
 }
 
-/** Đã nhận verify_result hợp lệ -> hiển thị lịch hẹn hoặc "Khong co lich hen!". */
+/** Chữ hiển thị cho từng lý do từ chối của server (font ASCII trên OLED không có dấu). */
+struct DeniedText {
+  const char *message;
+  const char *reason;
+  const char *detail;
+};
+
+static const DeniedText DENIED_TEXTS[] = {
+    {"Not found", "Khong tim thay SV", "The hoac ma chua dang ky"},
+    {"Not in room", "Khong thuoc phong", "Kiem tra lai phong thi"},
+    {"Room closed", "Phong da dong", "Chua mo diem danh"},
+    {"Device not assigned", "Chua gan phong", "Gan thiet bi tren web"},
+    {"Student blocked", "SV bi chan", "Lien he giao vien"},
+    {"Server error", "Loi may chu", "Hay thu lai"},
+};
+
+/** Đã nhận verify_result hợp lệ -> hiển thị đã điểm danh hoặc lý do từ chối. */
 static void showVerifyResult() {
   // Sao chép rồi tiêu thụ kết quả để callback có thể ghi gói mới mà không ảnh hưởng
   const bool accepted = mqttVerifyAccepted;
   const String mssv = mqttVerifyMssv;
   String name = mqttVerifyName;
-  const String apptTime = mqttVerifyTime;
-  const String queue = mqttVerifyQueue;
   const String msg = mqttVerifyMsg;
   mqttVerifyReceived = false;
   g_lastCheckFailed = false;
@@ -681,17 +724,25 @@ static void showVerifyResult() {
     name = mssv.length() > 0 ? mssv : g_checkExpectedMssv;
 
   if (accepted) {
-    Serial.printf("[CHECK] Accepted: mssv=%s name=%s time=%s queue=%s msg=%s\n",
-                  mssv.c_str(), name.c_str(), apptTime.c_str(), queue.c_str(), msg.c_str());
+    Serial.printf("[CHECK] Accepted: mssv=%s name=%s\n", mssv.c_str(), name.c_str());
 
-    showAppointmentLayout(u8g2, name, apptTime, queue, msg);
+    showAttendanceAcceptedLayout(u8g2, name, mssv.length() > 0 ? mssv : g_checkExpectedMssv);
     buzzerMgr.beepOk(); // Bíp dài
     holdResultScreen(resultHoldMs(RESULT_ACCEPTED_MIN_MS));
   } else {
-    Serial.printf("[CHECK] Denied: mssv=%s msg=%s\n", mssv.c_str(), msg.c_str());
+    Serial.printf("[CHECK] Denied: message=%s\n", msg.c_str());
 
-    showNoAppointmentLayout(u8g2, msg); // "Khong co lich hen!"
-    buzzerMgr.beepError();              // Bíp, bíp, bíp (lỗi)
+    String reason = "Tu choi";
+    String detail = msg; // Lý do chưa có trong bảng: hiện nguyên văn ở dòng nhỏ
+    for (const DeniedText &text : DENIED_TEXTS) {
+      if (msg == text.message) {
+        reason = text.reason;
+        detail = text.detail;
+        break;
+      }
+    }
+    showDeniedLayout(u8g2, reason, detail);
+    buzzerMgr.beepError(); // Bíp, bíp, bíp (lỗi)
     holdResultScreen(resultHoldMs(RESULT_DENIED_MS));
   }
 }
@@ -775,8 +826,8 @@ static void startCardCheck(ScanSource source, const String &tag, bool ackBeep) {
   // [THAY ĐỔI] Xoá kết quả cũ + cấp req_id TRƯỚC khi publish
   const uint32_t reqId = prepareCheckRequest();
 
-  // Gửi data lên MQTT theo từng topic riêng biệt
-  const bool published = isRfid ? mqttMgr.publishRfid(tag, reqId) : mqttMgr.publishNfc(tag, reqId);
+  // RDM6300 và RC522 cùng gửi UID lên topic rfid
+  const bool published = mqttMgr.publishRfid(tag, reqId);
 
   // [THAY ĐỔI] Không còn vòng while chờ 5 giây ở đây -> chuyển sang CHECK_WAITING
   startWaitingForResult(published, isRfid ? "The RFID 125kHz" : "The NFC 13.56MHz", "", "");
@@ -784,31 +835,64 @@ static void startCardCheck(ScanSource source, const String &tag, bool ackBeep) {
 
 /** Publish dữ liệu QR (đã kiểm tra hợp lệ) và chuyển sang CHECK_WAITING (không chờ). */
 static void startQrCheck(const String &qrPayload, bool ackBeep) {
-  bool isHustUrl = false;
-  String parsedStudentId;
+  String parsedId;
   String parsedName;
-  if (!parseQrPayload(qrPayload, isHustUrl, parsedStudentId, parsedName))
+  const QrKind kind = parseQrPayload(qrPayload, parsedId, parsedName);
+  if (kind == QR_INVALID)
     return;
 
   if (ackBeep)
     buzzerMgr.beepShort();
-  Serial.print("[QR/UART] Parsed MSSV: ");
-  Serial.print(parsedStudentId);
-  Serial.print(" Name: ");
-  Serial.println(parsedName.length() > 0 ? parsedName : "(chờ backend)");
+  if (kind == QR_CCCD) {
+    Serial.print("[QR/UART] CCCD: ");
+    Serial.println(maskCccd(parsedId));
+  } else {
+    Serial.print("[QR/UART] Parsed MSSV: ");
+    Serial.print(parsedId);
+    Serial.print(" Name: ");
+    Serial.println(parsedName.length() > 0 ? parsedName : "(chờ backend)");
+  }
 
   // [THAY ĐỔI] Xoá kết quả cũ + cấp req_id TRƯỚC khi publish
   const uint32_t reqId = prepareCheckRequest();
 
   // Gửi lên MQTT
-  //   Kiểu 1 — gửi nguyên URL gốc (backend parse lại)
-  //   Kiểu 2 — gửi MSSV thuần (backend tra cứu trực tiếp theo mssv)
-  const String &mqttPayload = isHustUrl ? qrPayload : parsedStudentId;
-  const bool published = mqttMgr.publishQr(mqttPayload, reqId);
+  //   CCCD         — chỉ gửi 12 chữ số lên topic cccd
+  //   URL thẻ HUST — gửi nguyên URL gốc lên topic qr (backend parse lại)
+  //   MSSV thuần   — gửi MSSV lên topic qr (backend tra cứu trực tiếp theo mssv)
+  bool published;
+  if (kind == QR_CCCD)
+    published = mqttMgr.publishCccd(parsedId, reqId);
+  else
+    published = mqttMgr.publishQr(kind == QR_HUST_URL ? qrPayload : parsedId, reqId);
 
   // [THAY ĐỔI] Hiển thị "Dang kiem tra..." rồi thoát ngay. MSSV + tên đã parse được lưu
-  // lại để lọc phản hồi lạc và làm tên dự phòng khi hiển thị lịch hẹn.
-  startWaitingForResult(published, "Ma QR", parsedStudentId, parsedName);
+  // lại để lọc phản hồi lạc và làm tên dự phòng khi hiển thị kết quả.
+  // Quét CCCD thì chưa biết MSSV, nên không lọc theo MSSV.
+  if (kind == QR_CCCD)
+    startWaitingForResult(published, "CCCD", "", "");
+  else
+    startWaitingForResult(published, "Ma QR", parsedId, parsedName);
+}
+
+/**
+ * Báo ngay trên màn hình rằng thẻ/mã không dùng được, không gửi gì lên server.
+ * Máy quét có thể đọc lặp cùng một mã: chỉ báo lần đầu, các lần sau trong cửa sổ chống lặp bỏ qua.
+ */
+static void showLocalReject(const char *title, const char *detail) {
+  static unsigned long lastRejectMs = 0;
+  const unsigned long now = millis();
+  const bool repeated = lastRejectMs != 0 && now - lastRejectMs < DUPLICATE_SCAN_WINDOW_MS;
+  lastRejectMs = now;
+  if (repeated)
+    return;
+
+  // Đang chờ phản hồi của lượt khác: giữ màn hình chờ, chỉ kêu còi
+  if (g_checkState == CHECK_WAITING) {
+    buzzerMgr.beepError();
+    return;
+  }
+  showCheckError(title, detail, false);
 }
 
 void handleCardCheck(String tag, const char *logPrefix) {
@@ -822,27 +906,27 @@ void handleCardCheck(String tag, const char *logPrefix) {
 }
 
 void handleQrCardCheck(const String &qrPayload) {
-  // Bước 1: Xác định loại QR (URL thẻ HUST hoặc MSSV thuần)
-  bool isHustUrl = false;
-  String parsedStudentId;
+  // Bước 1: Xác định loại QR (CCCD, URL thẻ HUST hoặc MSSV thuần)
+  String parsedId;
   String parsedName;
-  if (!parseQrPayload(qrPayload, isHustUrl, parsedStudentId, parsedName)) {
-    // Không phải kiểu nào hợp lệ → bỏ qua
-    Serial.print("[QR/UART] QR không hợp lệ (không phải URL HUST / MSSV): ");
-    Serial.println(qrPayload);
+  const QrKind kind = parseQrPayload(qrPayload, parsedId, parsedName);
+  if (kind == QR_INVALID) {
+    // Không in nội dung mã: có thể chứa thông tin cá nhân. Muốn xem hãy bật DEBUG_QR_RAW.
+    Serial.println("[QR/UART] QR khong hop le");
+    showLocalReject("QR khong hop le", "Dung QR the SV hoac CCCD");
     return;
   }
-  if (!isHustUrl) {
-    Serial.print("[QR/UART] QR dạng MSSV thuần: ");
-    Serial.println(parsedStudentId);
-  }
+
+  // Từ đây chỉ giữ số CCCD, bỏ phần còn lại của chuỗi (địa chỉ, ngày sinh...)
+  const String scanData = (kind == QR_CCCD) ? parsedId : qrPayload;
+  const String keyId = (kind == QR_CCCD) ? maskCccd(parsedId) : parsedId;
 
   // [MỚI] Bỏ qua nếu máy quét đọc lặp cùng 1 mã; xếp hàng nếu máy đang bận
-  if (!acceptNewScan(makeScanKey(SRC_QR, parsedStudentId), SRC_QR, qrPayload))
+  if (!acceptNewScan(makeScanKey(SRC_QR, keyId), SRC_QR, scanData))
     return;
 
   // Bước 2-3: Gửi lên MQTT và chuyển sang chờ (non-blocking)
-  startQrCheck(qrPayload, true);
+  startQrCheck(scanData, true);
 }
 
 // ============================================================================
@@ -974,6 +1058,7 @@ static void discardScansWhileLocked() {
     nfc_get_last_tag();
     Serial.println("[LOCK] Chua mo khoa, bo qua the NFC.");
   }
+  nfc_take_unsupported_card();
 }
 
 /** STATE_IDLE: toàn bộ hoạt động của kiosk (trước đây là thân của loop()). */
@@ -1085,6 +1170,11 @@ static void updateIdleState() {
   // Nếu vừa đọc được thẻ NFC (Mifare)
   if (nfc_has_new_tag()) {
     handleCardCheck(nfc_get_last_tag(), "[NFC/MFRC522]");
+  }
+
+  // Thẻ UID ngẫu nhiên / ISO 14443-4 (chip CCCD có thể rơi vào đây): không gửi lên server
+  if (nfc_take_unsupported_card()) {
+    showLocalReject("The khong ho tro", "Hay quet ma QR tren CCCD");
   }
 }
 

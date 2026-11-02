@@ -20,4 +20,11 @@ void nfc_update();
 bool nfc_has_new_tag();
 String nfc_get_last_tag();
 
+/**
+ * true nếu vừa đọc phải thẻ không dùng để điểm danh được: UID ngẫu nhiên (đổi sau mỗi lần chạm)
+ * hoặc thẻ ISO 14443-4 (chip CCCD có thể rơi vào trường hợp này). Đọc xong thì cờ được xóa.
+ * UID của các thẻ này không được gửi lên server.
+ */
+bool nfc_take_unsupported_card();
+
 #endif

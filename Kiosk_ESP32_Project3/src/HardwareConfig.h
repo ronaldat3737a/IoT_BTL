@@ -197,7 +197,7 @@
 // ============================================================================
 
 #ifndef FIRMWARE_VERSION
-    #define FIRMWARE_VERSION "2.2"
+    #define FIRMWARE_VERSION "3.0"
 #endif
 
 #ifndef DEVICE_NAME
@@ -235,14 +235,6 @@
 
 #ifndef WIFI_CHECK_INTERVAL
     #define WIFI_CHECK_INTERVAL 60000  // milliseconds
-#endif
-
-#ifndef MQTT_BROKER_ADDRESS
-    #define MQTT_BROKER_ADDRESS "mqtt.toolhub.app"
-#endif
-
-#ifndef MQTT_BROKER_PORT
-    #define MQTT_BROKER_PORT 1883
 #endif
 
 // Default WiFi credentials (can be overridden from Flash/LittleFS at runtime)

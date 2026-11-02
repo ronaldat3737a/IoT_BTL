@@ -30,6 +30,7 @@ dist/
 .env.*
 !.env.example
 mqtt_secrets.h
+deploy/mosquitto/passwd
 
 # --- Reference project (contains WiFi credentials and .env) ---
 FineDustMonitor-main/

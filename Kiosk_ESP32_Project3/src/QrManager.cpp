@@ -12,7 +12,30 @@ static unsigned long qrLastCharMs = 0;
 static const size_t QR_MAX_LEN = 512;
 static const unsigned long QR_FRAME_TIMEOUT_MS = 80;
 
+#if DEBUG_QR_RAW
+// Giữ cả byte không in được (tiếng Việt UTF-8), vì qrFrameBuffer đã lọc bỏ các byte này
+static String qrRawFrame;
+static const size_t QR_RAW_MAX_LEN = 1024;
+
+static void printRawFrame() {
+	if (qrRawFrame.length() == 0) {
+		return;
+	}
+	Serial.print("[QR RAW] ");
+	Serial.println(qrRawFrame);
+	Serial.print("[QR HEX] ");
+	for (size_t i = 0; i < qrRawFrame.length(); i++) {
+		Serial.printf("%02X ", (uint8_t)qrRawFrame.charAt(i));
+	}
+	Serial.println();
+	qrRawFrame = "";
+}
+#endif
+
 static void finalizeQrFrame() {
+#if DEBUG_QR_RAW
+	printRawFrame();
+#endif
 	if (qrFrameBuffer.length() > 0) {
 		qrLastPayload = qrFrameBuffer;
 		qrPayloadReady = true;
@@ -53,6 +76,12 @@ void qr_update() {
 			finalizeQrFrame();
 			continue;
 		}
+
+#if DEBUG_QR_RAW
+		if (c != '\0' && qrRawFrame.length() < QR_RAW_MAX_LEN) {
+			qrRawFrame += c;
+		}
+#endif
 
 		if (isPrintable(c) && qrFrameBuffer.length() < QR_MAX_LEN) {
 			qrFrameBuffer += c;

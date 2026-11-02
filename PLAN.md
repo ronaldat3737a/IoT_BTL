@@ -181,7 +181,7 @@ IoT-IT4375/
 | `QrManager.cpp` | Giữ lại byte thô để in Serial, vì bộ lọc `isPrintable` hiện tại làm mất tiếng Việt |
 | `main.cpp` | Phân loại QR 3 dạng; "QR không hợp lệ" trên OLED (hiện chỉ in Serial); gửi heartbeat mỗi 30 giây trong `loop()`; hiển thị kết quả điểm danh |
 | `OledBackdrop.h/.cpp` | Màn hình chấp nhận (họ tên, MSSV) và từ chối theo từng lý do. Tiêu đề `Khong co lich hen!` được thay thế |
-| `HardwareConfig.h` | Chỉ tăng `FIRMWARE_VERSION`, **không đổi chân** |
+| `HardwareConfig.h` | Tăng `FIRMWARE_VERSION`, bỏ hai define broker không dùng. **Không đổi chân** |
 
 - **Đã có sẵn:** chờ phản hồi 5 giây, state machine non-blocking, hàng chờ, chống quét lặp, font tiếng Việt UTF-8.
 - **Bộ đệm MQTT:** hiện đã là **1024 byte**, lớn hơn mức 512 yêu cầu, nên giữ nguyên thay vì giảm xuống.
@@ -199,7 +199,7 @@ Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang gi
 | 3 | Phòng thi, thiết bị, nhật ký, WebSocket, dashboard | Test API, kiểm tra sự kiện WebSocket | Xong |
 | 4 | Import Excel/CSV | Test file đổi thứ tự cột, thiếu cột, trùng dữ liệu, mất số 0 đầu | Xong |
 | 5 | Web UI đầy đủ | Build và chạy thử cùng script giả lập | Xong |
-| 6 | Firmware | Build, sau đó bạn nạp vào board | Chưa làm |
+| 6 | Firmware | Build, sau đó bạn nạp vào board | Xong phần code và build, chờ nạp và thử trên board |
 | 7 | Dựng Mosquitto có mật khẩu bằng Docker (ESP32 nối qua IP LAN của laptop), thử toàn hệ thống với phần cứng thật, kiểm tra QR CCCD thật, hoàn thiện README tiếng Việt | Theo checklist trong README | Chưa làm |
 
 **Dữ liệu khi thử:** giai đoạn 0–5 dùng `mqtt.toolhub.app` với dữ liệu **giả**. Không đưa CCCD thật lên broker này.

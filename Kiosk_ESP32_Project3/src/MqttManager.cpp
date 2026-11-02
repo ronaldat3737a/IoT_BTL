@@ -1,5 +1,6 @@
 #include "MqttManager.h"
 #include <ArduinoJson.h>
+#include "HardwareConfig.h"
 
 // Các biến toàn cục để giao tiếp giữa MQTT Callback và hàm xử lý thẻ
 // (khai báo extern trong MqttManager.h để main.cpp đọc được)
@@ -7,9 +8,7 @@ bool mqttVerifyReceived = false;
 bool mqttVerifyAccepted = false;
 String mqttVerifyMssv = "";
 String mqttVerifyName = "";
-String mqttVerifyTime = "";     // [MỚI] Giờ hẹn
-String mqttVerifyQueue = "";    // [MỚI] Số thứ tự
-String mqttVerifyMsg = "";      // [MỚI] Thông điệp hiển thị dòng 4
+String mqttVerifyMsg = "";      // Lý do từ chối
 uint32_t mqttVerifyReqId = 0;   // [MỚI] req_id backend trả lại (0 = không có)
 
 void mqttClearVerifyResult() {
@@ -17,8 +16,6 @@ void mqttClearVerifyResult() {
     mqttVerifyAccepted = false;
     mqttVerifyMssv = "";
     mqttVerifyName = "";
-    mqttVerifyTime = "";
-    mqttVerifyQueue = "";
     mqttVerifyMsg = "";
     mqttVerifyReqId = 0;
 }
@@ -67,13 +64,11 @@ static String jsonEscapeValue(const String &input) {
     return out;
 }
 
-/** [MỚI] Đóng gói payload quét thẻ: {"device_id":"..","<field>":".."[,"req_id":N]} */
+/** [MỚI] Đóng gói payload quét thẻ: {"<field>":".."[,"req_id":N]}. Server lấy DEVICE_ID từ topic. */
 static String buildScanPayload(const char *field, const String &value, uint32_t reqId) {
     String payload;
-    payload.reserve(48 + configMgr.params.deviceID.length() + value.length());
-    payload += "{\"device_id\":\"";
-    payload += jsonEscapeValue(configMgr.params.deviceID);
-    payload += "\",\"";
+    payload.reserve(32 + value.length());
+    payload += "{\"";
     payload += field;
     payload += "\":\"";
     payload += jsonEscapeValue(value);
@@ -107,7 +102,8 @@ void MqttManager::disconnect() {
 
 /**
  * @brief Gửi thông tin định danh hệ thống khi mới khởi động
- * Định dạng CSV: deviceID, SSID, Password, MAC
+ * Định dạng CSV: deviceID, MAC, topicUp, topicDown.
+ * Không chứa tên WiFi và không retained, vì topic startup dùng chung trên broker.
  */
 void MqttManager::sendStartupPacket() {
     if (!client.connected()) return;
@@ -115,10 +111,8 @@ void MqttManager::sendStartupPacket() {
     char startupBuf[212];
     String mac = WiFi.macAddress();
 
-    // Đóng gói thông tin nhạy cảm
-    snprintf(startupBuf, sizeof(startupBuf), "%s,%s,%s,%s,%s",
+    snprintf(startupBuf, sizeof(startupBuf), "%s,%s,%s,%s",
              configMgr.params.deviceID.c_str(),
-             WiFi.SSID().c_str(),
              mac.c_str(),
              topicUp,
              topicDown);
@@ -126,7 +120,7 @@ void MqttManager::sendStartupPacket() {
     Serial.println(F("[MQTT] Sending Startup Packet..."));
 
     // Gửi cho đến khi nhận được ACK hoặc thử lại trong loop
-    client.publish(MQTT_TOPIC_STARTUP, startupBuf, true);
+    client.publish(MQTT_TOPIC_STARTUP, startupBuf, false);
 }
 
 /**
@@ -143,12 +137,22 @@ bool MqttManager::setup() {
         Serial.println(F("[MQTT] Canh bao: khong cap phat duoc buffer MQTT, giu kich thuoc cu."));
     }
 
-    // Khởi tạo tên topic dựa trên DeviceID đã lưu trong Flash
-    sprintf(topicUp, MQTT_TOPIC_UP_TEMPLATE, configMgr.params.deviceID.c_str());
-    sprintf(topicDown, MQTT_TOPIC_DOWN_TEMPLATE, configMgr.params.deviceID.c_str());
-    sprintf(topicRfid, MQTT_TOPIC_RFID_TEMPLATE, configMgr.params.deviceID.c_str());
-    sprintf(topicNfc, MQTT_TOPIC_NFC_TEMPLATE, configMgr.params.deviceID.c_str());
-    sprintf(topicQr, MQTT_TOPIC_QR_TEMPLATE, configMgr.params.deviceID.c_str());
+    // Khởi tạo tên topic. DeviceID lấy từ mqtt_secrets.h nếu có khai báo, nếu không thì từ Flash
+#ifdef MQTT_DEVICE_ID
+    configMgr.params.deviceID = MQTT_DEVICE_ID;
+#endif
+    const char *deviceId = configMgr.params.deviceID.c_str();
+    if (configMgr.params.deviceID.length() == 0 ||
+        configMgr.params.deviceID.length() > MQTT_DEVICE_ID_MAX_LENGTH) {
+        Serial.printf("[MQTT] Canh bao: Device ID phai co 1-%d ky tu, server se khong nhan ra thiet bi.\n",
+                      MQTT_DEVICE_ID_MAX_LENGTH);
+    }
+    snprintf(topicUp, sizeof(topicUp), MQTT_TOPIC_UP_TEMPLATE, deviceId);
+    snprintf(topicDown, sizeof(topicDown), MQTT_TOPIC_DOWN_TEMPLATE, deviceId);
+    snprintf(topicRfid, sizeof(topicRfid), MQTT_TOPIC_RFID_TEMPLATE, deviceId);
+    snprintf(topicQr, sizeof(topicQr), MQTT_TOPIC_QR_TEMPLATE, deviceId);
+    snprintf(topicCccd, sizeof(topicCccd), MQTT_TOPIC_CCCD_TEMPLATE, deviceId);
+    snprintf(topicHeartbeat, sizeof(topicHeartbeat), MQTT_TOPIC_HEARTBEAT_TEMPLATE, deviceId);
 
 
     Serial.println(F("Kiểm tra MQTT Broker duy nhất khi khởi động.."));
@@ -166,6 +170,7 @@ bool MqttManager::setup() {
     if (lastReconnectAttemptStatus) {
         Serial.println(F("MQTT thanh cong!"));
         client.subscribe(topicDown);
+        heartbeatDue = true;
         // Gửi gói Startup ngay khi kết nối thành công lần đầu
         sendStartupPacket();
         return true;
@@ -222,20 +227,16 @@ void MqttManager::callback(char* topic, byte* payload, unsigned int length) {
         mqttVerifyMssv  = jsonFieldToString(obj["mssv"]);
         mqttVerifyName  = jsonFieldToString(obj["name"]);
 
-        // [MỚI] Các trường phục vụ tính năng Nhắc lịch hẹn.
         // Luôn gán lại (kể cả rỗng) để không bị dính dữ liệu của sinh viên trước.
-        mqttVerifyTime  = jsonFieldToString(obj["time"]);
-        mqttVerifyQueue = jsonFieldToString(obj["queue"], true);
-        mqttVerifyMsg   = jsonFieldToString(obj["msg"]);
+        mqttVerifyMsg   = jsonFieldToString(obj["message"]);
 
         // [MỚI] req_id tuỳ chọn: backend echo lại để thiết bị lọc phản hồi lạc (đến muộn)
         mqttVerifyReqId = obj["req_id"] | (uint32_t)0;
 
         // Bật cờ CUỐI CÙNG, sau khi mọi trường đã được ghi đầy đủ
         mqttVerifyReceived = true;
-        Serial.printf("[MQTT] Received Verify Result: status=%s mssv=%s time=%s queue=%s msg=%s req_id=%lu\n",
-                      status, mqttVerifyMssv.c_str(), mqttVerifyTime.c_str(),
-                      mqttVerifyQueue.c_str(), mqttVerifyMsg.c_str(),
+        Serial.printf("[MQTT] Received Verify Result: status=%s mssv=%s message=%s req_id=%lu\n",
+                      status, mqttVerifyMssv.c_str(), mqttVerifyMsg.c_str(),
                       (unsigned long)mqttVerifyReqId);
     }
 }
@@ -263,11 +264,22 @@ void MqttManager::loop() {
             if (lastReconnectAttemptStatus) {
                 Serial.println("[MQTT] MQTT connected!");
                 client.subscribe(topicDown); // Đăng ký nhận lệnh
+                heartbeatDue = true;
             }
         }
     } else {
         client.loop();
+        if (heartbeatDue || millis() - lastHeartbeatMs >= MQTT_HEARTBEAT_INTERVAL_MS) {
+            publishHeartbeat();
+        }
     }
+}
+
+void MqttManager::publishHeartbeat() {
+    heartbeatDue = false;
+    lastHeartbeatMs = millis();
+    const String payload = String("{\"fw\":\"") + FIRMWARE_VERSION + "\"}";
+    client.publish(topicHeartbeat, (const uint8_t*)payload.c_str(), payload.length(), false);
 }
 
 void WakeupMQTT()
@@ -354,16 +366,16 @@ bool MqttManager::publishRfid(String cardUid, uint32_t reqId) {
     return client.publish(topicRfid, (const uint8_t*)payload.c_str(), payload.length(), false);
 }
 
-bool MqttManager::publishNfc(String cardUid, uint32_t reqId) {
-    if (!configMgr.params.mqttEnabled || !client.connected()) return false;
-    String payload = buildScanPayload("uid", cardUid, reqId);
-    return client.publish(topicNfc, (const uint8_t*)payload.c_str(), payload.length(), false);
-}
-
 bool MqttManager::publishQr(String qrData, uint32_t reqId) {
     if (!configMgr.params.mqttEnabled || !client.connected()) return false;
     String payload = buildScanPayload("qr_data", qrData, reqId);
     return client.publish(topicQr, (const uint8_t*)payload.c_str(), payload.length(), false);
+}
+
+bool MqttManager::publishCccd(String cccd, uint32_t reqId) {
+    if (!configMgr.params.mqttEnabled || !client.connected()) return false;
+    String payload = buildScanPayload("cccd", cccd, reqId);
+    return client.publish(topicCccd, (const uint8_t*)payload.c_str(), payload.length(), false);
 }
 
 MqttManager mqttMgr;

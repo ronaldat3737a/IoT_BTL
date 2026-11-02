@@ -6,15 +6,16 @@
 #include "ConfigManager.h"
 
 // --- CẤU HÌNH MQTT SERVER ---
-#define MQTT_SERVER "mqtt.toolhub.app"
-#define MQTT_PORT 1883
-#define MQTT_USER "demo"  // Thay bằng username của bạn
-#define MQTT_PASS "demo" // Thay bằng password của bạn
+// Thông tin broker nằm trong include/mqtt_secrets.h (không commit)
+#if !__has_include("mqtt_secrets.h")
+#error "Thieu include/mqtt_secrets.h. Sao chep tu include/mqtt_secrets.example.h roi dien thong tin broker."
+#endif
+#include "mqtt_secrets.h"
 
 // [MỚI] Kích thước buffer gói tin MQTT (byte).
-// PubSubClient mặc định chỉ có 256 byte (tính cả header + tên topic). Gói verify_result
-// có thêm time/queue/msg và tên tiếng Việt có dấu (UTF-8, 2-3 byte/ký tự) rất dễ vượt
-// 256 byte -> thư viện sẽ ÂM THẦM BỎ gói tin và thiết bị chỉ thấy "Timeout".
+// PubSubClient mặc định chỉ có 256 byte (tính cả header + tên topic). Gói quét QR và tên
+// tiếng Việt có dấu (UTF-8, 2-3 byte/ký tự) rất dễ vượt 256 byte -> thư viện sẽ ÂM THẦM
+// BỎ gói tin và thiết bị chỉ thấy "Timeout".
 #define MQTT_BUFFER_SIZE 1024
 
 // --- CẤU HÌNH TOPIC (Sử dụng DeviceID để cá nhân hóa) ---
@@ -23,17 +24,22 @@
 #define MQTT_TOPIC_UP_TEMPLATE "monitor_student/%s/data"
 #define MQTT_TOPIC_DOWN_TEMPLATE "monitor_student/%s/cmd"
 #define MQTT_TOPIC_RFID_TEMPLATE "monitor_student/%s/rfid"
-#define MQTT_TOPIC_NFC_TEMPLATE "monitor_student/%s/nfc"
+#define MQTT_TOPIC_CCCD_TEMPLATE "monitor_student/%s/cccd"
+#define MQTT_TOPIC_HEARTBEAT_TEMPLATE "monitor_student/%s/heartbeat"
 #define MQTT_TOPIC_QR_TEMPLATE "monitor_student/%s/qr"
 #define MQTT_TOPIC_STARTUP "startup" // Topic chung cho mọi thiết bị báo danh
 #define MQTT_CLIENT_ID_PREFIX "monitor_student-" // Công thức tạo mqtt client id = MQTT_CLIENT_ID_PREFIX + <deviceid>
+// Buffer topic 64 byte: "monitor_student/" (16) + DEVICE_ID + "/heartbeat" (10) + ký tự kết thúc
+#define MQTT_DEVICE_ID_MAX_LENGTH 37
+// Server coi thiết bị là online nếu có heartbeat trong 90 giây gần nhất
+#define MQTT_HEARTBEAT_INTERVAL_MS 30000UL
 
 // ============================================================================
-// [MỚI] KẾT QUẢ XÁC THỰC / LỊCH HẸN NHẬN TỪ TOPIC DOWNSTREAM
+// [MỚI] KẾT QUẢ ĐIỂM DANH NHẬN TỪ TOPIC DOWNSTREAM
 // ----------------------------------------------------------------------------
 // Được ghi trong MqttManager::callback() khi nhận gói JSON dạng:
-// { "action": "verify_result", "status": "accepted", "mssv": "20210001",
-//   "name": "Nguyen Van A", "time": "10:30", "queue": "05", "msg": "Quay so 3" }
+// { "action": "verify_result", "status": "accepted", "mssv": "20210001", "name": "Nguyễn Văn A" }
+// { "action": "verify_result", "status": "denied", "message": "Not in room" }
 //
 // main.cpp đọc các biến này trong State Machine (không cần khai báo extern cục bộ nữa).
 // Callback chạy bên trong mqttMgr.loop() -> cùng task với loop() nên không cần mutex.
@@ -42,9 +48,7 @@ extern bool mqttVerifyReceived;   // true khi vừa nhận 1 gói verify_result 
 extern bool mqttVerifyAccepted;   // true nếu status == "accepted" (không phân biệt hoa/thường)
 extern String mqttVerifyMssv;     // "mssv"  - MSSV do backend trả về
 extern String mqttVerifyName;     // "name"  - Họ tên sinh viên (có thể có dấu, UTF-8)
-extern String mqttVerifyTime;     // [MỚI] "time"  - Giờ hẹn, ví dụ "10:30"
-extern String mqttVerifyQueue;    // [MỚI] "queue" - Số thứ tự, ví dụ "05" (chấp nhận cả kiểu số)
-extern String mqttVerifyMsg;      // [MỚI] "msg"   - Thông điệp, ví dụ "Quay so 3"
+extern String mqttVerifyMsg;      // "message" - Lý do từ chối, ví dụ "Not in room"
 extern uint32_t mqttVerifyReqId;  // [MỚI] "req_id" (tuỳ chọn) - 0 nếu backend không gửi
 
 /**
@@ -68,8 +72,15 @@ private:
     char topicUp[64];
     char topicDown[64];
     char topicRfid[64];
-    char topicNfc[64];
     char topicQr[64];
+    char topicCccd[64];
+    char topicHeartbeat[64];
+
+    unsigned long lastHeartbeatMs = 0;
+    /** true ngay sau khi kết nối: gửi heartbeat luôn để web thấy online mà không phải chờ 30 giây */
+    bool heartbeatDue = false;
+
+    void publishHeartbeat();
 
     // Gửi gói tin Startup và chờ xác nhận
     void sendStartupPacket();
@@ -85,7 +96,7 @@ private:
      * 1. Chuyển đổi mảng byte 'payload' sang đối tượng String để dễ xử lý.
      * 2. In thông tin debug ra Serial Monitor.
      * 3. Kiểm tra nội dung lệnh (ví dụ: "reboot") và thực thi logic tương ứng.
-     * 4. [MỚI] Gói JSON "verify_result": parse status, mssv, name, time, queue, msg, req_id
+     * 4. [MỚI] Gói JSON "verify_result": parse status, mssv, name, message, req_id
      *    vào các biến toàn cục mqttVerify* ở trên.
      */
     static void callback(char *topic, byte *payload, unsigned int length);
@@ -125,8 +136,8 @@ public:
     // trả lại trong verify_result -> thiết bị lọc được phản hồi đến muộn của lần quét cũ.
     // Mặc định = 0 -> payload giữ nguyên định dạng cũ (tương thích ngược).
     bool publishRfid(String cardUid, uint32_t reqId = 0);
-    bool publishNfc(String cardUid, uint32_t reqId = 0);
     bool publishQr(String qrData, uint32_t reqId = 0);
+    bool publishCccd(String cccd, uint32_t reqId = 0);
 };
 
 void WakeupMQTT();

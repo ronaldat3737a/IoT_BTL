@@ -92,3 +92,7 @@ npm run build
 ## Môi trường
 
 PostgreSQL 17 trên máy này lắng nghe ở cổng **4567**. Board thường ở `COM3` (CP210x).
+
+Giả lập thiết bị khi chưa cắm phần cứng: `server/tools/simulate_device.py`. Device ID phải khớp `MQTT_DEVICE_ID_PREFIX` trong `server/.env`.
+
+`DEBUG_QR_RAW=1` trong `platformio.ini` đang bật để kiểm tra QR trên thẻ thật. Tắt khi dùng thực tế.

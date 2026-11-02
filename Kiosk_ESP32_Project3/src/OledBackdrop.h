@@ -56,22 +56,21 @@ void updateProcessingProgress(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
                               unsigned long elapsedMs, unsigned long timeoutMs);
 
 /**
- * Bố cục lịch hẹn khi MQTT trả về "accepted" (4 dòng):
- *   Dòng 1: "Xin chao, <Tên SV>"  (font tiếng Việt có dấu, tự chạy chữ nếu dài)
- *   Dòng 2: "Gio hen: <time>"
- *   Dòng 3: "STT: <queue>"
- *   Dòng 4: "<msg>"               (font nhỏ 5x8, tự chạy chữ nếu dài)
+ * Màn hình khi MQTT trả về "accepted":
+ *   Dòng 1: "Da diem danh"
+ *   Dòng 2: Họ tên (font tiếng Việt có dấu, tự chạy chữ nếu dài)
+ *   Dòng 3: "MSSV: <mssv>"
  */
-void showAppointmentLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
-                           const String &studentName, const String &appointmentTime,
-                           const String &queueNumber, const String &message);
+void showAttendanceAcceptedLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2,
+                                  const String &studentName, const String &mssv);
 
 /**
- * Màn hình khi MQTT trả về "denied": "Khong co lich hen!".
- * @param message msg từ backend (nếu có) hiển thị bằng font nhỏ ở đáy màn hình.
+ * Màn hình khi MQTT trả về "denied".
+ * @param reason Lý do, chữ không dấu
+ * @param detail Hướng dẫn, hiển thị bằng font nhỏ ở đáy màn hình
  * @note Hàm chỉ vẽ; main.cpp chịu trách nhiệm gọi buzzerMgr.beepError().
  */
-void showNoAppointmentLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2, const String &message = "");
+void showDeniedLayout(U8G2_SH1106_128X64_NONAME_F_HW_I2C &u8g2, const String &reason, const String &detail);
 
 /**
  * Màn hình lỗi (hết thời gian chờ, mất kết nối MQTT...).
@@ -89,7 +88,7 @@ void stopOledAnimations();
 
 /**
  * Thời gian (ms) để dòng chữ chạy dài nhất chạy hết 1 vòng (0 nếu không có dòng nào cần chạy).
- * main.cpp dùng để kéo dài thời gian hiển thị lịch hẹn cho sinh viên kịp đọc hết.
+ * main.cpp dùng để kéo dài thời gian hiển thị kết quả cho sinh viên kịp đọc hết.
  */
 unsigned long getOledAnimationCycleMs();
 
