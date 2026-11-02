@@ -73,9 +73,10 @@ FullName = Annotated[str, Field(max_length=255), AfterValidator(validate_full_na
 OptionalCccd = Annotated[str | None, BeforeValidator(_blank_to_none), AfterValidator(validate_cccd)]
 OptionalCardUid = Annotated[str | None, BeforeValidator(_blank_to_none), AfterValidator(validate_card_uid)]
 OptionalEmail = Annotated[str | None, BeforeValidator(_blank_to_none), AfterValidator(validate_email)]
-OptionalText255 = Annotated[str | None, BeforeValidator(_blank_to_none), Field(max_length=255)]
-OptionalText100 = Annotated[str | None, BeforeValidator(_blank_to_none), Field(max_length=100)]
-OptionalText20 = Annotated[str | None, BeforeValidator(_blank_to_none), Field(max_length=20)]
+# max_length đặt trên riêng phần str: ô trống đã được đổi thành None trước khi kiểm tra độ dài
+OptionalText255 = Annotated[Annotated[str, Field(max_length=255)] | None, BeforeValidator(_blank_to_none)]
+OptionalText100 = Annotated[Annotated[str, Field(max_length=100)] | None, BeforeValidator(_blank_to_none)]
+OptionalText20 = Annotated[Annotated[str, Field(max_length=20)] | None, BeforeValidator(_blank_to_none)]
 RequiredText255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 
 

@@ -99,6 +99,26 @@ def test_rejects_blank_name_and_bad_email(client):
     assert make_student(client, email="khong-phai-email").status_code == 422
 
 
+def test_form_with_blank_optional_fields_is_accepted(client):
+    """Form trên web gửi chuỗi rỗng cho các ô không nhập."""
+    blank = {"card_uid": "", "email": "", "faculty": "", "class_name": "", "course_year": ""}
+
+    created = make_student(client, cccd="", **blank)
+    updated = client.put("/api/students/20210001", json={"full_name": "Tên Mới", "status": "ACTIVE", **blank})
+
+    assert created.status_code == 201
+    assert created.json()["class_name"] is None
+    assert updated.status_code == 200
+    assert updated.json()["faculty"] is None
+
+
+@pytest.mark.parametrize(
+    "field, length", [("faculty", 256), ("class_name", 101), ("course_year", 21), ("full_name", 256)]
+)
+def test_rejects_text_that_is_too_long(client, field, length):
+    assert make_student(client, **{field: "x" * length}).status_code == 422
+
+
 def test_normalizes_card_uid_and_vietnamese_name(client):
     decomposed = unicodedata.normalize("NFD", "Nguyễn  Văn An")
 

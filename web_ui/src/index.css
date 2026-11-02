@@ -1,9 +1,146 @@
 @import "tailwindcss";
 
+/* Giao diện lấy từ vở ô ly và sổ điểm danh: mực tím, bút đỏ, dòng kẻ tím nhạt, đường lề đỏ. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-hand: "Patrick Hand", "Segoe Print", cursive;
+
+  --color-paper: #f7f7fd;
+  --color-sheet: #ffffff;
+  --color-ink: #211b4d;
+  --color-ink-soft: #5c5880;
+  --color-rule: #dcdef3;
+  --color-rule-strong: #b9bce0;
+
+  /* Mực tím */
+  --color-tim: #4a2fbd;
+  --color-tim-dark: #3a2399;
+  --color-tim-wash: #eeebfb;
+
+  /* Bút đỏ */
+  --color-do: #c62828;
+  --color-do-dark: #a31f1f;
+  --color-do-wash: #fdeeee;
+  --color-margin: #eaa9a9;
+
+  /* Trạng thái */
+  --color-ok: #0f7b5f;
+  --color-ok-wash: #e3f4ee;
+  --color-warn: #8a5300;
+  --color-warn-wash: #fbf1df;
 }
 
 html {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-tim);
+  outline-offset: 2px;
+}
+
+/* Trang vở: dòng kẻ ngang cách đều và đường lề đỏ */
+.notebook {
+  --margin-x: max(1.5rem, calc(50% - 15rem));
+  background-color: var(--color-sheet);
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(var(--margin-x) - 1rem - 2px),
+      var(--color-margin) calc(var(--margin-x) - 1rem - 2px),
+      var(--color-margin) calc(var(--margin-x) - 1rem),
+      transparent calc(var(--margin-x) - 1rem)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      var(--color-rule) 31px,
+      var(--color-rule) 32px
+    );
+}
+
+/* Bảng kẻ dòng, dùng chung cho mọi danh sách */
+.ruled {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.ruled th {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid var(--color-rule-strong);
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ruled td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--color-rule);
+  vertical-align: middle;
+}
+
+.ruled tbody tr:hover {
+  background-color: color-mix(in srgb, var(--color-tim-wash) 45%, transparent);
+}
+
+/* Cột lề của sổ điểm danh, ngăn với phần còn lại bằng đường lề đỏ */
+.ruled .margin-cell {
+  width: 3rem;
+  border-right: 2px solid var(--color-margin);
+  text-align: center;
+}
+
+.ruled .margin-cell + th,
+.ruled .margin-cell + td {
+  padding-left: 1rem;
+}
+
+dialog::backdrop {
+  background-color: rgb(33 27 77 / 0.4);
+}
+
+/* Dấu tick được viết ra khi sinh viên vừa quét xong */
+.tick-draw path {
+  stroke-dasharray: 44;
+  animation: tick-draw 0.45s ease-out both;
+}
+
+.row-just-checked td {
+  animation: row-just-checked 2.5s ease-out both;
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes row-just-checked {
+  from {
+    background-color: var(--color-tim-wash);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tick-draw path,
+  .row-just-checked td {
+    animation: none;
+  }
 }
