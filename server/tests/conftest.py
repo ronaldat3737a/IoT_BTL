@@ -3,6 +3,7 @@
 Chuỗi kết nối lấy từ biến TEST_DATABASE_URL, hoặc DATABASE_URL trong server/.env.
 Dữ liệu thật trong schema public không bị đụng tới. Các khóa bên dưới chỉ dùng cho test.
 """
+import atexit
 import os
 import uuid
 from pathlib import Path
@@ -48,12 +49,19 @@ os.environ["MQTT_HOST"] = ""
 os.environ["MQTT_DEVICE_ID_PREFIX"] = ""
 
 
+def _drop_test_schema():
+    # Dùng atexit: pytest có thể thoát trước khi vào phiên chạy, ví dụ khi sai tham số dòng lệnh
+    with _admin_connect() as connection:
+        connection.execute(f'DROP SCHEMA IF EXISTS "{TEST_SCHEMA}" CASCADE')
+
+
+atexit.register(_drop_test_schema)
+
+
 def pytest_sessionfinish(session, exitstatus):
     from app.database import get_engine
 
     get_engine().dispose()
-    with _admin_connect() as connection:
-        connection.execute(f'DROP SCHEMA IF EXISTS "{TEST_SCHEMA}" CASCADE')
 
 
 def alembic_config():
