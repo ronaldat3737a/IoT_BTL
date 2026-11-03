@@ -58,6 +58,8 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
 | **LED trên board** | — | **GPIO2** | → | GPIO | `LED_BUILTIN`, có sẵn trên DevKit |
 | USB debug | — | GPIO1 / GPIO3 | | UART0, 115200 | Dành cho `Serial`. **Không** nối ngoại vi |
 
+> **Chú thích:** Sơ đồ module QR ở trên dùng cho **MH-ET LIVE Scanner V3.0**. Module này có nhiều cặp TX/RX: TX và RX trong sơ đồ là **S-TX** và **S-RX** trên board. Hãy đối chiếu với chữ in trên module trước khi nối.
+
 Chân còn trống để mở rộng: **GPIO26** (vào/ra tự do) và **GPIO34–39** (chỉ dùng làm đầu vào, không có pull-up nội). Có thể dùng GPIO13/14 nhưng cần lưu ý: GPIO14 phát xung PWM lúc khởi động. Không dùng GPIO6–11 (nối với flash), GPIO0/12/15 (strapping) hoặc GPIO1/3 (USB).
 
 ## 3. Nguồn điện
