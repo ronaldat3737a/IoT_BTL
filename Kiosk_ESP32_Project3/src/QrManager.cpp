@@ -51,11 +51,6 @@ void qr_init() {
 }
 
 void qr_update() {
-	// Một số scanner không gửi ký tự kết thúc ổn định, timeout giúp chốt frame đang dở.
-	if (qrFrameBuffer.length() > 0 && qrLastCharMs > 0 && (millis() - qrLastCharMs) > QR_FRAME_TIMEOUT_MS) {
-		finalizeQrFrame();
-	}
-
 	while (qrSerial.available() > 0) {
 		const char c = (char)qrSerial.read();
 		qrLastCharMs = millis();
@@ -86,6 +81,12 @@ void qr_update() {
 		if (isPrintable(c) && qrFrameBuffer.length() < QR_MAX_LEN) {
 			qrFrameBuffer += c;
 		}
+	}
+
+	// Một số scanner không gửi ký tự kết thúc ổn định, timeout giúp chốt frame đang dở.
+	// Phải xét sau khi đọc: nếu loop() vừa bị chặn, các byte còn trong bộ đệm UART vẫn thuộc frame này.
+	if (qrFrameBuffer.length() > 0 && qrLastCharMs > 0 && (millis() - qrLastCharMs) > QR_FRAME_TIMEOUT_MS) {
+		finalizeQrFrame();
 	}
 }
 
