@@ -1,6 +1,6 @@
 # Sơ đồ đấu nối phần cứng — Kiosk Check-in
 
-Board: **ESP32 DOIT DevKit V1** (module ESP32-WROOM-32). Firmware v2.2.
+Board: **ESP32 DOIT DevKit V1** (module ESP32-WROOM-32). Firmware v3.0.
 
 Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareConfig.h). Muốn đổi chân thì chỉ sửa file đó, vì OLED (I2C), NFC (SPI), UART, còi và nút đều đọc chân từ đây. Mức điện áp trong tài liệu lấy theo loại module phổ biến; hãy đo lại trên module thực tế trước khi cấp nguồn.
 
@@ -11,7 +11,7 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
    OLED SH1106  SDA ─────┤ GPIO21                GPIO16 ├───── TX  RDM6300 (qua cầu phân áp 5V→3.3V)
    (3V3)        SCL ─────┤ GPIO22                GPIO17 ├─ ─ ─ (để trống)
                          │                              │
-   MFRC522      SDA/CS ──┤ GPIO5                 GPIO27 ├───── TX  QR MH-ET LIVE
+   MFRC522      SDA/CS ──┤ GPIO5                 GPIO27 ├───── TX  QR MH-ET LIVE (qua R3/R4)
    (3V3)        SCK ─────┤ GPIO18                GPIO33 ├───── RX  QR MH-ET LIVE
                 MOSI ────┤ GPIO23                       │
                 MISO ────┤ GPIO19                GPIO25 ├───── IN  Còi (active-high)
@@ -48,9 +48,9 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
 | | ANT1/ANT2 | Cuộn ăng-ten | — | — | Đi kèm module |
 | **QR Scanner MH-ET LIVE** | VCC | VIN (5V) | — | — | |
 | | GND | GND | — | — | |
-| | TX | **GPIO27** (RX1) | ← | UART1, 9600 baud | `QR_RX_PIN`. Đo mức TX trước (mục 4) |
+| | TX | **GPIO27** (RX1) | ← | UART1, 9600 baud | `QR_RX_PIN`. Qua R3/R4 (mục 4) |
 | | RX | **GPIO33** (TX1) | → | UART1 | `QR_TX_PIN` |
-| **Còi active (module)** | VCC | VIN (5V) hoặc 3V3 | — | — | Theo điện áp của module |
+| **Còi active (module)** | VCC | VIN (5V) | — | — | PCB nối cứng 5V, dùng module còi 5V |
 | | GND | GND | — | — | |
 | | IN / S | **GPIO25** | → | GPIO | `BUZZER_PIN`. **HIGH = kêu** |
 | **Nút nhấn** (cấu hình / mật khẩu) | Chân 1 | **GPIO4** | ← | GPIO | `CFG_BUTTON_PIN`, dùng `INPUT_PULLUP` |
@@ -58,7 +58,7 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
 | **LED trên board** | — | **GPIO2** | → | GPIO | `LED_BUILTIN`, có sẵn trên DevKit |
 | USB debug | — | GPIO1 / GPIO3 | | UART0, 115200 | Dành cho `Serial`. **Không** nối ngoại vi |
 
-> **Chú thích:** Sơ đồ module QR ở trên dùng cho **MH-ET LIVE Scanner V3.0**. Module này có nhiều cặp TX/RX: TX và RX trong sơ đồ là **S-TX** và **S-RX** trên board. Hãy đối chiếu với chữ in trên module trước khi nối.
+> **Chú thích:** Sơ đồ module QR ở trên dùng cho **MH-ET LIVE Scanner V3.0**. Module này có nhiều cặp TX/RX: TX và RX trong sơ đồ là **S-TX** và **S-RX** trên board. Hãy đối chiếu với chữ in trên module trước khi nối. Khi nối với ESP32, phải **tháo jumper** trên module QR.
 
 Chân còn trống để mở rộng: **GPIO26** (vào/ra tự do) và **GPIO34–39** (chỉ dùng làm đầu vào, không có pull-up nội). Có thể dùng GPIO13/14 nhưng cần lưu ý: GPIO14 phát xung PWM lúc khởi động. Không dùng GPIO6–11 (nối với flash), GPIO0/12/15 (strapping) hoặc GPIO1/3 (USB).
 
@@ -70,8 +70,8 @@ Chân còn trống để mở rộng: **GPIO26** (vào/ra tự do) và **GPIO34�
 | OLED SH1106 | 3.3V | 3.3V | ~20 mA |
 | MFRC522 | **chỉ 3.3V** | 3.3V | 13–26 mA |
 | RDM6300 | **5V** (4.5–5.5V) | TX ra **5V** | ~50 mA |
-| MH-ET LIVE QR | 5V | Cần đo | 100–150 mA khi bật đèn quét |
-| Còi active | 3.3V hoặc 5V | — | 20–30 mA |
+| MH-ET LIVE QR | 5V | S-TX đo được **3.3V** | 100–150 mA khi bật đèn quét |
+| Còi active | 5V | — | 20–30 mA |
 
 - **Tổng dòng đỉnh khoảng 600–700 mA**, vượt mức 500 mA của cổng USB 2.0. Khi chạy thật, dùng adapter **5V / 2A** cấp vào cổng USB hoặc chân VIN.
 - Hàn tụ **100–470 µF** giữa 5V và GND, đặt gần RDM6300 và module QR, để chống sụt áp khi WiFi phát hoặc khi đèn quét bật.
@@ -93,9 +93,25 @@ RDM6300 TX ──[ 1 kΩ ]──┬── GPIO16
 
 Có thể thay bằng cặp 10 kΩ / 20 kΩ, hoặc dùng mạch chuyển mức logic 2 chiều (BSS138).
 
-**QR TX → GPIO27 (cần đo trước).** Cấp nguồn cho module QR, dùng đồng hồ đo điện áp chân TX lúc rảnh:
-- Khoảng 3.3V: nối thẳng.
-- Khoảng 5V: dùng cầu phân áp giống RDM6300.
+**QR TX → GPIO27 (qua R3/R4).** Đã đo trên module đang dùng: S-TX khoảng **3.3V**, nên lắp **R3 = 0 Ω và để trống R4**. PCB vẫn giữ chỗ lắp cầu phân áp, phòng khi thay module khác:
+
+```
+QR S-TX ──[ R3 ]──┬── GPIO27
+                  │
+                [ R4 ]
+                  │
+                 GND
+```
+
+Nếu thay module khác, cấp nguồn cho module rồi đo điện áp S-TX so với GND lúc rảnh để chọn cách lắp:
+
+| Mức S-TX | R3 | R4 | Điện áp tại GPIO27 |
+|---|---|---|---|
+| Chưa đo được | 1 kΩ | 2 kΩ | An toàn cho chân ESP32. Nếu S-TX là 3.3V thì chỉ còn khoảng 2.2V, có thể đọc không ổn định |
+| Khoảng 5V | 1 kΩ | 2 kΩ | Khoảng 3.33V |
+| Khoảng 3.3V (module đang dùng) | 0 Ω | Không lắp | Khoảng 3.3V |
+
+R4 có thể thay bằng 2 điện trở 1 kΩ nối tiếp.
 
 Chiều ESP32 TX (GPIO33) → QR RX không cần chuyển mức, vì mức 3.3V vượt ngưỡng HIGH của logic 5V TTL.
 
@@ -113,18 +129,9 @@ Chiều ESP32 TX (GPIO33) → QR RX không cần chuyển mức, vì mức 3.3V 
 
 ## 6. Kiểm tra sau khi lắp
 
-1. Chưa cắm ESP32: cấp nguồn 5V rồi đo VCC của MFRC522 và OLED. Phải đọc được khoảng **3.3V**.
+1. Cắm ESP32 rồi cấp nguồn 5V, đo VCC của MFRC522 và OLED. Phải đọc được khoảng **3.3V**, vì nguồn này lấy từ chân 3V3 của board ESP32.
 2. Đo tại GPIO16 (sau cầu phân áp) khi RDM6300 rảnh. Phải **≤ 3.4V**.
 3. Nạp firmware, mở Serial Monitor ở 115200 baud. Log phải có dòng:
    `[NFC/MFRC522] Initialized on SPI bus (SCK:18, MISO:19, MOSI:23, CS:5, RST:32)`
 4. Khởi động lại nhiều lần. Không được xuất hiện `flash read err`, và còi chỉ bíp một tiếng khi khởi động xong.
 5. Mở khóa thiết bị (Double-click rồi Long-press 2 giây), sau đó lần lượt quét thẻ 125 kHz, thẻ NFC và mã QR. Mỗi lần quét phải nghe một tiếng bíp ngắn xác nhận.
-
-Tôi đã tạo Kiosk_ESP32_Project3/WIRING.md theo cấu hình cuối cùng, trong đó còi đã chuyển sang GPIO25. File có 6 phần:
-
-Sơ đồ khối ASCII: vị trí từng module quanh ESP32 và đường cấp nguồn 3V3 / 5V / GND.
-Bảng đấu nối chi tiết: từng chân của module nối vào GPIO nào, kèm tên macro trong HardwareConfig.h và các chân phải để trống.
-Nguồn điện: VCC và dòng tiêu thụ của từng module, khuyến nghị dùng adapter 5V/2A và tụ lọc.
-Chuyển mức logic 5V → 3.3V: sơ đồ cầu phân áp 1 kΩ / 2 kΩ bắt buộc cho TX của RDM6300, và cách đo TX của module QR.
-Strapping pin: GPIO12 đã được bỏ trống, ghi chú về GPIO5, GPIO2, GPIO0, yêu cầu còi loại kích mức cao, và lưu ý khi dùng board WROVER.
-Checklist kiểm tra sau khi lắp: dòng log NFC mong đợi khớp với chuỗi printf trong firmware vừa sửa.
