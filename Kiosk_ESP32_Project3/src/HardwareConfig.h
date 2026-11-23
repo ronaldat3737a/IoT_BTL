@@ -126,7 +126,7 @@
     #endif
 
     // GPIO pins
-    // Buzzer KHÔNG dùng GPIO12 (MTDI - strapping pin chọn điện áp flash): nếu module còi kéo
+    // Buzzer KHÔNG dùng GPIO12 (MTDI - strapping pin chọn điện áp flash): nếu mạch còi kéo
     // chân này lên HIGH lúc reset, flash bị cấp 1.8V -> "flash read err" và khởi động lại liên tục.
     #ifndef BUZZER_PIN
         #define BUZZER_PIN 25
@@ -197,7 +197,7 @@
 // ============================================================================
 
 #ifndef FIRMWARE_VERSION
-    #define FIRMWARE_VERSION "3.0"
+    #define FIRMWARE_VERSION "4.0"
 #endif
 
 #ifndef DEVICE_NAME

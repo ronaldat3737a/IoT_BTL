@@ -1,6 +1,8 @@
 # Sơ đồ đấu nối phần cứng — Kiosk Check-in
 
-Board: **ESP32 DOIT DevKit V1** (module ESP32-WROOM-32). Firmware v3.0.
+Board: **ESP32 DOIT DevKit V1** (module ESP32-WROOM-32). Firmware v4.0.
+
+Sơ đồ nguyên lý bản chốt với giảng viên (24/11/2026) và PCB được lưu trên EasyEDA, không lưu trong repo: project `Kiosk_Checkin_PCB ver2`, sheet `Kiosk_Checkin_Carrier ver4`. Tài liệu này mô tả đúng sơ đồ đó.
 
 Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareConfig.h). Muốn đổi chân thì chỉ sửa file đó, vì OLED (I2C), NFC (SPI), UART, còi và nút đều đọc chân từ đây. Mức điện áp trong tài liệu lấy theo loại module phổ biến; hãy đo lại trên module thực tế trước khi cấp nguồn.
 
@@ -11,10 +13,10 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
    OLED SH1106  SDA ─────┤ GPIO21                GPIO16 ├───── TX  RDM6300 (qua cầu phân áp 5V→3.3V)
    (3V3)        SCL ─────┤ GPIO22                GPIO17 ├─ ─ ─ (để trống)
                          │                              │
-   MFRC522      SDA/CS ──┤ GPIO5                 GPIO27 ├───── TX  QR MH-ET LIVE (qua R3/R4)
+   MFRC522      SDA/CS ──┤ GPIO5                 GPIO27 ├───── TX  QR MH-ET LIVE (nối thẳng)
    (3V3)        SCK ─────┤ GPIO18                GPIO33 ├───── RX  QR MH-ET LIVE
                 MOSI ────┤ GPIO23                       │
-                MISO ────┤ GPIO19                GPIO25 ├───── IN  Còi (active-high)
+                MISO ────┤ GPIO19                GPIO25 ├───── +   Còi active 3V (BZ1)
                 RST ─────┤ GPIO32                GPIO4  ├───── Nút nhấn ──── GND
                          │                              │
                          │   ESP32 DOIT DevKit V1       │
@@ -22,7 +24,7 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
                          └────┬───────┬───────┬─────────┘
                               │       │       │
              OLED, MFRC522 ───┘       │       └─── GND chung cho TẤT CẢ module
-             RDM6300, QR, Còi ────────┘
+             RDM6300, QR ─────────────┘
 ```
 
 ## 2. Bảng đấu nối chi tiết
@@ -48,17 +50,27 @@ Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareCon
 | | ANT1/ANT2 | Cuộn ăng-ten | — | — | Đi kèm module |
 | **QR Scanner MH-ET LIVE** | VCC | VIN (5V) | — | — | |
 | | GND | GND | — | — | |
-| | TX | **GPIO27** (RX1) | ← | UART1, 9600 baud | `QR_RX_PIN`. Qua R3/R4 (mục 4) |
+| | TX | **GPIO27** (RX1) | ← | UART1, 9600 baud | `QR_RX_PIN`. Nối thẳng, không qua điện trở (mục 4) |
 | | RX | **GPIO33** (TX1) | → | UART1 | `QR_TX_PIN` |
-| **Còi active (module)** | VCC | VIN (5V) | — | — | PCB nối cứng 5V, dùng module còi 5V |
-| | GND | GND | — | — | |
-| | IN / S | **GPIO25** | → | GPIO | `BUZZER_PIN`. **HIGH = kêu** |
+| **Còi active 3V** (BZ1, TMB12A03, Ø12 mm, hàn trên board) | + | **GPIO25** | → | GPIO | `BUZZER_PIN`. **HIGH = kêu**. Nối thẳng, không qua transistor |
+| | − | GND | — | — | |
 | **Nút nhấn** (cấu hình / mật khẩu) | Chân 1 | **GPIO4** | ← | GPIO | `CFG_BUTTON_PIN`, dùng `INPUT_PULLUP` |
 | | Chân 2 | GND | — | — | Nhấn = LOW. Không cần điện trở ngoài |
 | **LED trên board** | — | **GPIO2** | → | GPIO | `LED_BUILTIN`, có sẵn trên DevKit |
 | USB debug | — | GPIO1 / GPIO3 | | UART0, 115200 | Dành cho `Serial`. **Không** nối ngoại vi |
 
 > **Chú thích:** Sơ đồ module QR ở trên dùng cho **MH-ET LIVE Scanner V3.0**. Module này có nhiều cặp TX/RX: TX và RX trong sơ đồ là **S-TX** và **S-RX** trên board. Hãy đối chiếu với chữ in trên module trước khi nối. Khi nối với ESP32, phải **tháo jumper** trên module QR.
+
+**Đầu nối trên board.** Các module nối vào board bằng đầu nối JST XH (bước 2.5 mm), trừ ESP32 cắm trên 2 header cái 1x15 (J3, J4). Đầu nối XH không in tên chân, nên phải bấm dây đúng thứ tự dưới đây:
+
+| Đầu nối | Module | Chân 1 → chân cuối |
+|---|---|---|
+| U2 (XH 4 chân) | OLED | GND, 3V3, SCL, SDA |
+| U3 (XH 8 chân) | MFRC522 | SDA (CS), SCK, MOSI, MISO, IRQ (để trống), GND, RST, 3V3 |
+| U4 (XH 5 chân) | RDM6300 (cụm P1) | TX, RX (để trống), NC, GND, +5V |
+| U5 (XH 4 chân) | QR | 5V, GND, S-TX, S-RX |
+| CN1 (XH 2 chân) | Nút nhấn | GND, GPIO4 |
+| J1 (cầu đấu KF128, 5.08 mm) | Nguồn 5V / 2A | +5V, GND |
 
 Chân còn trống để mở rộng: **GPIO26** (vào/ra tự do) và **GPIO34–39** (chỉ dùng làm đầu vào, không có pull-up nội). Có thể dùng GPIO13/14 nhưng cần lưu ý: GPIO14 phát xung PWM lúc khởi động. Không dùng GPIO6–11 (nối với flash), GPIO0/12/15 (strapping) hoặc GPIO1/3 (USB).
 
@@ -71,10 +83,11 @@ Chân còn trống để mở rộng: **GPIO26** (vào/ra tự do) và **GPIO34�
 | MFRC522 | **chỉ 3.3V** | 3.3V | 13–26 mA |
 | RDM6300 | **5V** (4.5–5.5V) | TX ra **5V** | ~50 mA |
 | MH-ET LIVE QR | 5V | S-TX đo được **3.3V** | 100–150 mA khi bật đèn quét |
-| Còi active | 5V | — | 20–30 mA |
+| Còi active TMB12A03 | 3.3V, lấy trực tiếp từ GPIO25 | — | Tới khoảng 30 mA (theo datasheet phổ biến, cần đo) |
 
-- **Tổng dòng đỉnh khoảng 600–700 mA**, vượt mức 500 mA của cổng USB 2.0. Khi chạy thật, dùng adapter **5V / 2A** cấp vào cổng USB hoặc chân VIN.
-- Hàn tụ **100–470 µF** giữa 5V và GND, đặt gần RDM6300 và module QR, để chống sụt áp khi WiFi phát hoặc khi đèn quét bật.
+- **Tổng dòng đỉnh khoảng 600–700 mA**, vượt mức 500 mA của cổng USB 2.0. Khi chạy thật, dùng adapter **5V / 2A** cấp vào cầu đấu J1, cổng USB hoặc chân VIN.
+- **C1 470 µF** (tụ hóa, cắm) đặt sát VIN/GND của J3, để chống sụt áp khi WiFi phát hoặc khi đèn quét bật. Nguồn đi J1 → C1 → các nhánh.
+- **C2–C5 100 nF** (dán 1206) đặt sát từng đầu nối: C2 cho U2 (3V3), C3 cho U3 (3V3), C4 cho U4 (5V), C5 cho U5 (5V).
 - Tất cả module phải **chung GND** với ESP32.
 
 ## 4. Chuyển mức logic 5V → 3.3V
@@ -93,25 +106,9 @@ RDM6300 TX ──[ 1 kΩ ]──┬── GPIO16
 
 Có thể thay bằng cặp 10 kΩ / 20 kΩ, hoặc dùng mạch chuyển mức logic 2 chiều (BSS138).
 
-**QR TX → GPIO27 (qua R3/R4).** Đã đo trên module đang dùng: S-TX khoảng **3.3V**, nên lắp **R3 = 0 Ω và để trống R4**. PCB vẫn giữ chỗ lắp cầu phân áp, phòng khi thay module khác:
+**QR TX → GPIO27 (nối thẳng).** Đã đo trên module đang dùng: S-TX khoảng **3.3V**, nên nối thẳng vào GPIO27 qua net `QR_TXD_3V3`. Bản ver4 đã bỏ R3/R4, nên PCB không còn chỗ lắp cầu phân áp cho đường này.
 
-```
-QR S-TX ──[ R3 ]──┬── GPIO27
-                  │
-                [ R4 ]
-                  │
-                 GND
-```
-
-Nếu thay module khác, cấp nguồn cho module rồi đo điện áp S-TX so với GND lúc rảnh để chọn cách lắp:
-
-| Mức S-TX | R3 | R4 | Điện áp tại GPIO27 |
-|---|---|---|---|
-| Chưa đo được | 1 kΩ | 2 kΩ | An toàn cho chân ESP32. Nếu S-TX là 3.3V thì chỉ còn khoảng 2.2V, có thể đọc không ổn định |
-| Khoảng 5V | 1 kΩ | 2 kΩ | Khoảng 3.33V |
-| Khoảng 3.3V (module đang dùng) | 0 Ω | Không lắp | Khoảng 3.3V |
-
-R4 có thể thay bằng 2 điện trở 1 kΩ nối tiếp.
+Nếu thay module QR khác, cấp nguồn cho module rồi đo điện áp S-TX so với GND lúc rảnh trước khi nối. Nếu đo được khoảng 5V, **không được nối thẳng**: phải thêm mạch hạ áp ở ngoài board, ví dụ cầu phân áp 1 kΩ / 2 kΩ trên dây nối như của RDM6300.
 
 Chiều ESP32 TX (GPIO33) → QR RX không cần chuyển mức, vì mức 3.3V vượt ngưỡng HIGH của logic 5V TTL.
 
@@ -124,7 +121,8 @@ Chiều ESP32 TX (GPIO33) → QR RX không cần chuyển mức, vì mức 3.3V 
 | GPIO2 | Phải LOW hoặc thả nổi khi nạp code | ✅ Chỉ có LED trên board. **Không** gắn pull-up ngoài |
 | GPIO0 | Nút BOOT | ✅ Không sử dụng |
 
-- **Còi phải là loại kích mức cao** (module dùng transistor NPN), vì firmware coi HIGH là kêu. Nếu dùng module "low level trigger" (PNP), còi sẽ kêu ngược logic.
+- **Còi BZ1 là còi active 3V** (có sẵn mạch dao động bên trong), nối thẳng: chân **+** vào GPIO25, chân **−** xuống GND. Firmware coi HIGH là kêu, nên phải hàn đúng cực. Không thay bằng còi passive, vì firmware chỉ bật/tắt mức chứ không phát xung.
+- **Dòng của còi:** theo datasheet phổ biến, TMB12A03 tiêu thụ tới khoảng 30 mA, cao hơn mức dòng mặc định của một chân GPIO ESP32 (khoảng 20 mA). Nên đo dòng và điện áp tại GPIO25 khi còi kêu trong lần lắp đầu tiên.
 - **GPIO16/17** trùng với PSRAM trên module **WROVER**. Nếu đổi sang board WROVER, phải chuyển RDM6300 sang chân khác trong `HardwareConfig.h`.
 
 ## 6. Kiểm tra sau khi lắp

@@ -92,12 +92,12 @@ def test_server_error_still_gets_an_answer_without_leaking(service, monkeypatch,
 def test_heartbeat_updates_device_and_gets_no_reply(service, db):
     make_device(db)
 
-    published = deliver(service, f"monitor_student/{DEVICE_ID}/heartbeat", {"fw": "3.0"})
+    published = deliver(service, f"monitor_student/{DEVICE_ID}/heartbeat", {"fw": "4.0"})
 
     assert published == []
     device = db.query(Device).one()
     db.refresh(device)
-    assert device.fw_version == "3.0"
+    assert device.fw_version == "4.0"
     assert device.last_seen is not None
 
 

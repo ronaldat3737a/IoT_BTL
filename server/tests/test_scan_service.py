@@ -225,25 +225,25 @@ def test_checked_in_event_has_details_for_room_page(db, ready):
 def test_heartbeat_updates_last_seen_and_firmware(db):
     device = make_device(db)
 
-    assert handle_heartbeat(db, DEVICE_ID, {"fw": "3.0"}) is True
+    assert handle_heartbeat(db, DEVICE_ID, {"fw": "4.0"}) is True
     db.refresh(device)
 
     assert is_online(device.last_seen)
-    assert device.fw_version == "3.0"
+    assert device.fw_version == "4.0"
 
 
 def test_heartbeat_without_firmware_keeps_old_version(db):
     device = make_device(db)
-    handle_heartbeat(db, DEVICE_ID, {"fw": "3.0"})
+    handle_heartbeat(db, DEVICE_ID, {"fw": "4.0"})
 
     handle_heartbeat(db, DEVICE_ID, None)
     db.refresh(device)
 
-    assert device.fw_version == "3.0"
+    assert device.fw_version == "4.0"
 
 
 def test_heartbeat_of_unregistered_device_is_ignored(db):
-    assert handle_heartbeat(db, "toolhub_kiosk_unknown", {"fw": "3.0"}) is False
+    assert handle_heartbeat(db, "toolhub_kiosk_unknown", {"fw": "4.0"}) is False
 
 
 def test_online_window_is_90_seconds():
