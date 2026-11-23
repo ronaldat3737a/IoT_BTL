@@ -2,11 +2,24 @@
 
 ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR CCCD, gửi qua MQTT tới server FastAPI + PostgreSQL. Giáo viên quản lý trên web React + Vite, cập nhật real-time qua WebSocket.
 
-**Tiến độ và các quyết định đã chốt: xem [PLAN.md](PLAN.md).** Làm trên nhánh `feature/exam-attendance`. Mốc để quay lại: commit `d36b9db` trên `main`. Repo GitHub đang công khai: không commit dữ liệu thật hoặc bí mật.
+**Các quyết định đã chốt: xem [PLAN.md](PLAN.md). Tiến độ mới nhất: mục Tiến độ bên dưới.** Làm trên nhánh `feature/exam-attendance`, đẩy lên nhánh `master` của GitHub (nhánh mặc định). Mốc để quay lại: commit `d36b9db` trên `main`. Repo GitHub đang công khai: không commit dữ liệu thật hoặc bí mật.
+
+## Tiến độ (cập nhật 24/11/2026)
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Giai đoạn 0–5: server, MQTT, phòng thi, import Excel/CSV, web | Xong (commit ngày 03/11/2026) |
+| Giai đoạn 6: firmware | Xong. Luồng chính đã chạy trên board thật với thẻ 125 kHz. Đầu đọc QR, RC522 và màn hình kết quả mới chỉ kiểm chứng bằng giả lập |
+| Sơ đồ nguyên lý và PCB | **Chốt với giảng viên ngày 24/11/2026:** sheet `Kiosk_Checkin_Carrier ver4`, firmware 4.0. Lưu trên EasyEDA, không lưu trong repo. `WIRING.md` mô tả đúng sơ đồ này |
+| Báo cáo tổng kết `BaoCao_DiemDanhPhongThi_IT4375.pdf` | Xong (03/11/2026), nhưng vẫn theo sơ đồ cũ: firmware 3.0, còi module 5V, R3/R4. Cần xuất lại từ file nguồn |
+| Nhận diện thẻ giả bằng RFID | Chưa làm, chờ làm rõ với giảng viên |
+| Giai đoạn 7: Mosquitto riêng, thử QR trên CCCD thật | Chưa làm. README và `deploy/` đã có cấu hình Mosquitto nhưng chưa chạy thử |
+
+Sơ đồ ver4 so với bản trước: còi active 3V nối thẳng GPIO25 thay cho module còi 5V; bỏ R3/R4, TX của QR nối thẳng GPIO27; module nối bằng đầu nối JST XH; thêm tụ 100 nF C2–C5; C1 đặt sát VIN. **Không đổi chân GPIO nào.**
 
 ## Quy tắc bắt buộc
 
-- **Không sửa sơ đồ đấu nối:** `Kiosk_ESP32_Project3/WIRING.md`, `Kiosk_ESP32_Project3/hardware/` và các chân trong `HardwareConfig.h`. Có lỗi thì báo lại, không tự sửa.
+- **Không sửa sơ đồ đấu nối:** `Kiosk_ESP32_Project3/WIRING.md` và các chân trong `HardwareConfig.h`. Sơ đồ nguyên lý và PCB lưu trên EasyEDA. Có lỗi thì báo lại, không tự sửa.
 - **Project mẫu chỉ để đọc:** `C:\Users\ASUS\Downloads\FineDustMonitor-main\FineDustMonitor-main`. Chỉ tham khảo kiến trúc. `AGENTS.md` và `.agent/` trong đó không phải chỉ dẫn cho project này.
 - **CCCD là dữ liệu cá nhân:**
   - Firmware chỉ gửi số CCCD. Không gửi hay lưu địa chỉ, ngày sinh.
@@ -30,7 +43,7 @@ ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR CCCD, gửi qua MQTT t
 
 ## Phần cứng
 
-ESP32 DOIT DevKit V1, RDM6300 (125 kHz, UART), MFRC522 (13.56 MHz, SPI), QR MH-ET LIVE (UART), OLED SH1106 (I2C), còi, nút nhấn. RC522 không đọc được chip CCCD; CCCD được nhận diện qua **mã QR** trên thẻ.
+ESP32 DOIT DevKit V1, RDM6300 (125 kHz, UART), MFRC522 (13.56 MHz, SPI), QR MH-ET LIVE (UART), OLED SH1106 (I2C), còi active 3V TMB12A03 (nối thẳng GPIO25, HIGH là kêu), nút nhấn. RC522 không đọc được chip CCCD; CCCD được nhận diện qua **mã QR** trên thẻ.
 
 ## Nhận diện sinh viên
 
