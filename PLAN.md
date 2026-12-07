@@ -223,7 +223,7 @@ Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang gi
 2. **Lệnh `reboot` không xác thực.** Bất kỳ ai publish được vào topic `cmd` đều khởi động lại được thiết bị. Mosquitto có mật khẩu sẽ hạn chế việc này.
 3. **Thiết bị chưa mở khóa sẽ hiện offline.** Firmware hoãn kết nối MQTT tới khi nhập mật khẩu nút bấm. README phải ghi chú điều này.
 4. **Tín hiệu WiFi yếu** (`rssi` -79 đến -81 trong lần thử trước) có thể gây lỗi quá 5 giây. Đây là vấn đề lắp đặt, không phải lỗi code.
-5. **Repo GitHub đang công khai.** Không commit dữ liệu thật hoặc bí mật. Lịch sử git đã có `server/kiosk.db` (dữ liệu mẫu) và `.venv`.
+5. **Repo GitHub đang để Private nhưng từng công khai.** Không commit dữ liệu thật hoặc bí mật. Lịch sử git đã có `server/kiosk.db` (dữ liệu mẫu) và `.venv`.
 6. **Giá trị mặc định trong code:** `MqttManager.h` có `demo`/`demo` (bỏ ở giai đoạn 6), `WiFiSelfEnroll.h` có mật khẩu WiFi cấu hình `12345678`.
 
 ## 11. Các quyết định đã chốt
