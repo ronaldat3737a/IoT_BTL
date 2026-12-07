@@ -10,7 +10,7 @@ ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR CCCD, gửi qua MQTT t
 |---|---|
 | Giai đoạn 0–5: server, MQTT, phòng thi, import Excel/CSV, web | Xong (commit ngày 03/11/2026) |
 | Giai đoạn 6: firmware | Xong. Luồng chính đã chạy trên board thật với thẻ 125 kHz. Đầu đọc QR, RC522 và màn hình kết quả mới chỉ kiểm chứng bằng giả lập |
-| Sơ đồ nguyên lý và PCB | **Chốt với giảng viên ngày 24/11/2026:** sheet `Kiosk_Checkin_Carrier ver4`, firmware 4.0. Bản gốc trên EasyEDA; repo chỉ lưu ảnh và PDF xuất ra ngày 07/12/2026 trong `Kiosk_ESP32_Project3/hardware/`, không lưu file JSON. `WIRING.md` mô tả đúng sơ đồ này |
+| Sơ đồ nguyên lý và PCB | **Chốt với giảng viên ngày 24/11/2026:** project EasyEDA `Kiosk_Checkin_ESP32`, sheet `Kiosk_Checkin_Carrier ver4`, firmware 4.0. Bản gốc trên EasyEDA; repo chỉ lưu ảnh và PDF xuất ra ngày 07/12/2026 trong `Kiosk_ESP32_Project3/hardware/`, không lưu file JSON. `WIRING.md` mô tả đúng sơ đồ này |
 | Báo cáo tổng kết `BaoCao_DiemDanhPhongThi_IT4375.pdf` | Xong (03/11/2026), nhưng vẫn theo sơ đồ cũ: firmware 3.0, còi module 5V, R3/R4. Cần xuất lại từ file nguồn |
 | Nhận diện thẻ giả bằng RFID | Chưa làm, chờ làm rõ với giảng viên |
 | Giai đoạn 7: Mosquitto riêng, thử QR trên CCCD thật | Chưa làm. README và `deploy/` đã có cấu hình Mosquitto nhưng chưa chạy thử |

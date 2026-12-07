@@ -2,8 +2,6 @@
 
 Board: **ESP32 DOIT DevKit V1** (module ESP32-WROOM-32). Firmware v4.0.
 
-Sơ đồ nguyên lý bản chốt với giảng viên (24/11/2026) và PCB được lưu trên EasyEDA: project `Kiosk_Checkin_PCB ver2`, sheet `Kiosk_Checkin_Carrier ver4`. Tài liệu này mô tả đúng sơ đồ đó. Ảnh xuất từ EasyEDA (sơ đồ nguyên lý, PCB 2D, PCB 3D) nằm trong [hardware/](hardware/README.md).
-
 Mọi chân được định nghĩa tại [src/HardwareConfig.h](src/HardwareConfig.h). Muốn đổi chân thì chỉ sửa file đó, vì OLED (I2C), NFC (SPI), UART, còi và nút đều đọc chân từ đây. Mức điện áp trong tài liệu lấy theo loại module phổ biến; hãy đo lại trên module thực tế trước khi cấp nguồn.
 
 ## 1. Sơ đồ khối
