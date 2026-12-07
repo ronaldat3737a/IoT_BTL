@@ -1,0 +1,4 @@
+# File nhi phan: khong cho git doi ky tu xuong dong (PDF xuat tu EasyEDA trong giong file text)
+*.pdf binary
+*.png binary
+*.jpg binary
