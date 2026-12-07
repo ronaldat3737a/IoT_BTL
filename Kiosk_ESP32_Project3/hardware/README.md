@@ -1,6 +1,6 @@
 # Sơ đồ nguyên lý và PCB (bản ver4)
 
-Bản chốt với giảng viên ngày 24/11/2026, xuất từ EasyEDA ngày 07/12/2026: project `Kiosk_Checkin_PCB ver2`, sheet `Kiosk_Checkin_Carrier ver4`, firmware 4.0.
+Bản cuối cùng ngày 24/11/2026, xuất từ EasyEDA ngày 07/12/2026: project `Kiosk_Checkin_PCB`, sheet `Kiosk_Checkin_Carrier ver4`, firmware 4.0.
 
 Bản gốc nằm trên EasyEDA. Các file ở đây chỉ để xem; muốn sửa thiết kế thì sửa trên EasyEDA rồi xuất lại. Chân nối từng module được mô tả bằng chữ trong [WIRING.md](../WIRING.md).
 
