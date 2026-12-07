@@ -9,7 +9,7 @@
 Thay hệ thống nhắc lịch hẹn hiện tại bằng hệ thống điểm danh phòng thi: giáo viên tạo phòng, thêm sinh viên, gán thiết bị và mở điểm danh; sinh viên quét thẻ sinh viên, QR thẻ sinh viên hoặc QR trên CCCD; web cập nhật theo thời gian thực.
 
 **Không làm:**
-- Không sửa sơ đồ đấu nối và tài liệu đấu nối (`WIRING.md`; sơ đồ nguyên lý và PCB lưu trên EasyEDA). Lỗi tìm thấy chỉ được báo lại.
+- Không sửa sơ đồ đấu nối và tài liệu đấu nối (`WIRING.md`; sơ đồ nguyên lý và PCB lưu trên EasyEDA, ảnh xuất ra nằm trong `Kiosk_ESP32_Project3/hardware/`). Lỗi tìm thấy chỉ được báo lại.
 - Không sửa project mẫu (`Downloads\FineDustMonitor-main`). Chỉ tham khảo kiến trúc, không chép nguyên file.
 - Không dùng Google Sheets và EmailJS như project mẫu, vì yêu cầu là import bằng file Excel/CSV.
 
@@ -202,7 +202,7 @@ Mỗi giai đoạn đều chạy thử và báo kết quả trước khi sang gi
 | 6 | Firmware | Build, sau đó bạn nạp vào board | Xong. Luồng chính đã chạy trên board thật với thẻ 125 kHz. Đầu đọc QR, RC522 và màn hình kết quả mới chỉ kiểm chứng bằng giả lập. Ngày 24/11/2026 nâng lên firmware 4.0 theo sơ đồ ver4, không đổi chân |
 | 7 | Dựng Mosquitto có mật khẩu bằng Docker (ESP32 nối qua IP LAN của laptop), thử toàn hệ thống với phần cứng thật, kiểm tra QR CCCD thật, hoàn thiện README tiếng Việt | Theo checklist trong README | Chưa làm. README và `deploy/` đã có cấu hình Mosquitto nhưng chưa chạy thử |
 
-**Sơ đồ đấu nối bản chốt (24/11/2026):** sheet `Kiosk_Checkin_Carrier ver4` trên EasyEDA, mô tả trong `WIRING.md`. So với bản trước: còi active 3V nối thẳng GPIO25 thay cho module còi 5V; bỏ R3/R4, TX của QR nối thẳng GPIO27; module nối bằng đầu nối JST XH; thêm tụ 100 nF C2–C5. Không đổi chân GPIO nào.
+**Sơ đồ đấu nối bản chốt (24/11/2026):** sheet `Kiosk_Checkin_Carrier ver4` trên EasyEDA, mô tả trong `WIRING.md`, ảnh xuất ra trong `Kiosk_ESP32_Project3/hardware/`. So với bản trước: còi active 3V nối thẳng GPIO25 thay cho module còi 5V; bỏ R3/R4, TX của QR nối thẳng GPIO27; module nối bằng đầu nối JST XH; thêm tụ 100 nF C2–C5. Không đổi chân GPIO nào.
 
 **Dữ liệu khi thử:** giai đoạn 0–5 dùng `mqtt.toolhub.app` với dữ liệu **giả**. Không đưa CCCD thật lên broker này.
 

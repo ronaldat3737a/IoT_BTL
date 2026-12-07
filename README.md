@@ -155,7 +155,7 @@ Mở `include/mqtt_secrets.h` và điền thông tin broker. File này không đ
 & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" device monitor --port COM3
 ```
 
-Sơ đồ đấu nối nằm trong [Kiosk_ESP32_Project3/WIRING.md](Kiosk_ESP32_Project3/WIRING.md).
+Sơ đồ đấu nối nằm trong [Kiosk_ESP32_Project3/WIRING.md](Kiosk_ESP32_Project3/WIRING.md). Ảnh sơ đồ nguyên lý, PCB 2D và PCB 3D nằm trong [Kiosk_ESP32_Project3/hardware/](Kiosk_ESP32_Project3/hardware/README.md).
 
 ### Cấu hình WiFi và Device ID
 
