@@ -10,14 +10,12 @@ import {
   YAxis,
 } from 'recharts'
 
-// Đã kiểm tra bằng validate_palette.js: đạt độ tương phản và phân biệt với người mù màu.
-// Màu đi theo ý nghĩa: chấp nhận luôn là tím, từ chối luôn là đỏ.
-const COLOR_ACCEPTED = '#4a2fbd'
-const COLOR_DENIED = '#c62828'
-const COLOR_NEUTRAL = '#5c5880'
-const COLOR_GRID = '#dcdef3'
-const COLOR_SURFACE = '#f7f7fd'
-const TICK = { fill: '#5c5880', fontSize: 12 }
+const COLOR_ACCEPTED = 'var(--color-accent)'
+const COLOR_DENIED = 'var(--color-danger)'
+const COLOR_NEUTRAL = 'var(--color-accent)'
+const COLOR_GRID = 'var(--color-rule)'
+const COLOR_SURFACE = 'var(--color-sheet)'
+const TICK = { fill: 'var(--color-ink-soft)', fontSize: 11 }
 const MAX_BAR_PX = 24
 const ROW_HEIGHT_PX = 36
 
@@ -109,9 +107,9 @@ export function HourlyScansChart({ rows }) {
           />
         </BarChart>
       </ResponsiveContainer>
-      <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-xs text-tim">Xem dạng bảng</summary>
-        <table className="ruled mt-2">
+      <details className="mt-2 overflow-x-auto text-sm">
+        <summary className="cursor-pointer py-1 text-xs font-medium text-accent">Xem dạng bảng</summary>
+        <table className="data-table mt-2">
           <thead>
             <tr>
               <th scope="col">Giờ</th>
@@ -156,7 +154,7 @@ export function CategoryBars({ rows, color = COLOR_NEUTRAL }) {
           activeBar={{ fillOpacity: 0.8 }}
           isAnimationActive={false}
         >
-          <LabelList dataKey="count" position="right" fill="#211b4d" fontSize={13} />
+          <LabelList dataKey="count" position="right" fill="var(--color-ink)" fontSize={13} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>

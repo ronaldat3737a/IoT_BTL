@@ -6,10 +6,10 @@ const REFRESH_MS = 15000
 const STATES = {
   checking: { label: 'Đang kiểm tra', dot: 'bg-ink-soft' },
   ok: { label: 'Máy chủ hoạt động', dot: 'bg-ok' },
-  'no-database': { label: 'Mất kết nối database', dot: 'bg-do' },
-  'no-mqtt': { label: 'Mất kết nối MQTT', dot: 'bg-do' },
+  'no-database': { label: 'Mất kết nối database', dot: 'bg-danger' },
+  'no-mqtt': { label: 'Mất kết nối MQTT', dot: 'bg-danger' },
   'mqtt-disabled': { label: 'Chưa cấu hình MQTT', dot: 'bg-warn' },
-  offline: { label: 'Không kết nối được máy chủ', dot: 'bg-do' },
+  offline: { label: 'Không kết nối được máy chủ', dot: 'bg-danger' },
 }
 
 function stateFromHealth(health) {

@@ -1,35 +1,34 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, FolderOpen, LoaderCircle, Radio, X } from 'lucide-react'
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-tim text-white hover:bg-tim-dark',
-  secondary: 'border border-rule-strong bg-sheet text-ink hover:border-tim hover:text-tim',
-  danger: 'bg-do text-white hover:bg-do-dark',
-  'danger-quiet': 'text-do-dark hover:bg-do-wash',
-  quiet: 'text-tim hover:bg-tim-wash',
+  primary: 'border border-accent bg-accent text-white hover:border-accent-dark hover:bg-accent-dark',
+  secondary: 'border border-rule-strong bg-sheet text-ink hover:border-accent hover:text-accent',
+  danger: 'bg-danger text-white hover:bg-danger-dark',
+  'danger-quiet': 'text-danger-dark hover:bg-danger-wash',
+  quiet: 'text-accent hover:bg-accent-wash',
 }
 
 export function Button({ variant = 'secondary', className = '', type = 'button', ...props }) {
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[.8125rem] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${className}`}
       {...props}
     />
   )
 }
 
-export const inputClass =
-  'rounded border border-rule-strong bg-sheet px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-soft/70 disabled:bg-paper disabled:text-ink-soft'
+export const inputClass = 'input-control'
 
 export function Field({ label, error, hint, required, children }) {
   const id = useId()
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-[.8125rem] font-semibold">
         {label}
-        {required && <span className="text-do-dark"> *</span>}
+        {required && <span className="text-danger-dark"> *</span>}
       </label>
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
       {hint && !error && (
@@ -38,7 +37,7 @@ export function Field({ label, error, hint, required, children }) {
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs text-do-dark">
+        <p id={`${id}-error`} className="mt-1 text-xs text-danger-dark">
           {error}
         </p>
       )}
@@ -57,8 +56,9 @@ export function TextField({ label, error, hint, required, ...inputProps }) {
 export function ErrorNote({ children }) {
   if (!children) return null
   return (
-    <p role="alert" className="rounded border border-do/30 bg-do-wash px-3 py-2 text-sm text-do-dark">
-      {children}
+    <p role="alert" className="my-2 flex items-start gap-2 rounded-md border border-danger/20 bg-danger-wash px-3 py-2.5 text-sm text-danger-dark">
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
     </p>
   )
 }
@@ -77,22 +77,22 @@ export function Modal({ title, onClose, children, wide = false }) {
       ref={dialog}
       onClose={onClose}
       aria-labelledby="modal-title"
-      className={`m-auto w-[calc(100%-2rem)] rounded-lg bg-sheet p-0 text-ink shadow-xl ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
+      className={`app-dialog m-auto w-[calc(100%-2rem)] bg-sheet p-0 text-ink ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
     >
-      <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3">
+      <div className="flex items-center justify-between gap-4 border-b border-rule bg-paper px-4 py-3.5 sm:px-6">
         <h2 id="modal-title" className="text-base font-semibold">
           {title}
         </h2>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng"
-          className="rounded p-1 text-ink-soft hover:bg-tim-wash hover:text-ink"
+          aria-label="Đóng hộp thoại"
+          className="grid size-8 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-accent-wash hover:text-ink"
         >
           <X aria-hidden="true" className="size-4" />
         </button>
       </div>
-      <div className="px-5 py-4">{children}</div>
+      <div className="px-4 py-5 sm:px-6">{children}</div>
     </dialog>
   )
 }
@@ -135,16 +135,18 @@ export function Pagination({ page, pageSize, total, onChange }) {
   const first = (page - 1) * pageSize + 1
   const last = Math.min(page * pageSize, total)
   return (
-    <nav aria-label="Phân trang" className="mt-3 flex items-center justify-between gap-3 text-sm text-ink-soft">
+    <nav aria-label="Phân trang" className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft">
       <span>
         {first}–{last} trong {total}
       </span>
       <span className="flex gap-2">
         <Button onClick={() => onChange(page - 1)} disabled={page <= 1}>
+          <ChevronLeft aria-hidden="true" className="size-3.5" />
           Trang trước
         </Button>
         <Button onClick={() => onChange(page + 1)} disabled={page >= lastPage}>
           Trang sau
+          <ChevronRight aria-hidden="true" className="size-3.5" />
         </Button>
       </span>
     </nav>
@@ -153,35 +155,49 @@ export function Pagination({ page, pageSize, total, onChange }) {
 
 export function PageHeader({ title, description, children }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-ink-soft">{description}</p>}
+        <h1 className="page-title">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{description}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   )
 }
 
-export function TableScroll({ children }) {
-  return <div className="overflow-x-auto">{children}</div>
+export function TableScroll({ children, framed = true }) {
+  return <div className={framed ? 'table-scroll surface' : 'table-scroll'}>{children}</div>
 }
 
-export function EmptyNote({ children }) {
-  return <p className="border-b border-rule py-8 text-center text-sm text-ink-soft">{children}</p>
+export function LoadingNote({ children = 'Đang tải...' }) {
+  return (
+    <p role="status" className="surface flex items-center gap-2 px-4 py-5 text-sm text-ink-soft">
+      <LoaderCircle aria-hidden="true" className="size-4 text-accent motion-safe:animate-spin" />
+      {children}
+    </p>
+  )
+}
+
+export function EmptyNote({ children, framed = false, icon: Icon = FolderOpen }) {
+  return (
+    <div className={framed ? 'empty-note surface' : 'empty-note'}>
+      <Icon aria-hidden="true" className="size-5 text-accent" />
+      <p>{children}</p>
+    </div>
+  )
 }
 
 const PILL_STYLES = {
   ok: 'bg-ok-wash text-ok',
-  danger: 'bg-do-wash text-do-dark',
+  danger: 'bg-danger-wash text-danger-dark',
   warn: 'bg-warn-wash text-warn',
   neutral: 'bg-rule/60 text-ink-soft',
-  tim: 'bg-tim-wash text-tim-dark',
+  accent: 'bg-accent-wash text-accent-dark',
 }
 
 export function Pill({ tone = 'neutral', children }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${PILL_STYLES[tone]}`}>
+    <span className={`inline-block rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap ${PILL_STYLES[tone]}`}>
       {children}
     </span>
   )
@@ -206,6 +222,11 @@ export function LiveIndicator({ status }) {
     offline: 'Mất kết nối trực tiếp, đang thử lại',
   }[status]
   return (
-    <span className={`text-xs ${status === 'offline' ? 'text-do-dark' : 'text-ink-soft'}`}>{text}</span>
+    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium ${
+      status === 'offline' ? 'bg-danger-wash text-danger-dark' : 'bg-accent-wash text-accent-dark'
+    }`}>
+      <Radio aria-hidden="true" className="size-3.5 shrink-0" />
+      {text}
+    </span>
   )
 }

@@ -1,7 +1,8 @@
+import { ArrowLeft, Cpu, Plus, ScanLine } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, toQuery } from '../api/client'
-import { CircledScore, HandTick } from '../components/handwriting'
+import { AttendanceMark, AttendanceSummary } from '../components/attendance-display'
 import ScanResult from '../components/scan-result'
 import {
   Button,
@@ -9,6 +10,7 @@ import {
   EmptyNote,
   ErrorNote,
   LiveIndicator,
+  LoadingNote,
   Modal,
   OnlineDot,
   Pill,
@@ -72,13 +74,13 @@ function AddStudentsModal({ roomId, onClose, onSaved }) {
           <ErrorNote>{error}</ErrorNote>
         </div>
         {result && (
-          <div className="mt-2 space-y-1 text-sm">
+          <div className="mt-3 space-y-1 rounded-md bg-paper p-3 text-sm">
             <p>Đã thêm {result.added.length} sinh viên.</p>
             {result.already_in_room.length > 0 && (
               <p className="text-ink-soft">Đã có trong phòng: {result.already_in_room.join(', ')}</p>
             )}
             {result.not_found.length > 0 && (
-              <p className="text-do-dark">Không tìm thấy: {result.not_found.join(', ')}</p>
+              <p className="text-danger-dark">Không tìm thấy: {result.not_found.join(', ')}</p>
             )}
           </div>
         )}
@@ -109,10 +111,13 @@ function DevicesPanel({ roomId, devices, allDevices, onChanged }) {
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="mb-2 border-b-2 border-rule-strong pb-2 text-sm font-semibold">Thiết bị trong phòng</h2>
+    <section className="surface panel-body">
+      <h2 className="panel-heading mb-3 flex items-center gap-2">
+        <Cpu aria-hidden="true" className="size-4 text-accent" />
+        Thiết bị trong phòng
+      </h2>
       {devices.length === 0 && (
-        <p className="py-2 text-sm text-do-dark">Chưa gán thiết bị nào, nên chưa quét được ở phòng này.</p>
+        <p className="rounded-md bg-warn-wash p-2.5 text-xs leading-relaxed text-warn">Chưa gán thiết bị nào, nên chưa quét được ở phòng này.</p>
       )}
       <ul>
         {devices.map((device) => (
@@ -155,8 +160,11 @@ function DevicesPanel({ roomId, devices, allDevices, onChanged }) {
 
 function ScanFeed({ scans }) {
   return (
-    <section>
-      <h2 className="mb-2 border-b-2 border-rule-strong pb-2 text-sm font-semibold">Lượt quét gần nhất</h2>
+    <section className="surface panel-body">
+      <h2 className="panel-heading mb-3 flex items-center gap-2">
+        <ScanLine aria-hidden="true" className="size-4 text-accent" />
+        Lượt quét gần nhất
+      </h2>
       {scans.length === 0 && <p className="py-2 text-sm text-ink-soft">Chưa có lượt quét nào ở phòng này.</p>}
       <ol>
         {scans.map((scan) => (
@@ -303,29 +311,30 @@ export default function RoomDetailPage() {
     return (
       <>
         <ErrorNote>{room.error}</ErrorNote>
-        <Link to="/exam-rooms" className="mt-3 inline-block text-sm font-medium text-tim hover:underline">
+        <Link to="/exam-rooms" className="mt-3 inline-block text-sm font-medium text-accent hover:underline">
           Về danh sách phòng thi
         </Link>
       </>
     )
   }
-  if (!room.data) return <p className="text-sm text-ink-soft">Đang tải...</p>
+  if (!room.data) return <LoadingNote />
 
   const { room_name, subject, exam_date, start_time, end_time, is_open, present_count, total_students } = room.data
 
   return (
     <>
-      <Link to="/exam-rooms" className="text-sm font-medium text-tim hover:underline">
+      <Link to="/exam-rooms" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
+        <ArrowLeft aria-hidden="true" className="size-4" />
         Phòng thi
       </Link>
 
-      <header className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-4">
+      <header className="surface room-header mb-5 flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
         <div className="min-w-0">
-          <h1 className="text-3xl font-semibold">{room_name}</h1>
+          <h1 className="page-title">{room_name}</h1>
           <p className="mt-1 text-sm text-ink-soft">
             {subject}, ngày {formatExamDate(exam_date)}, {formatClock(start_time)}–{formatClock(end_time)}
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <Pill tone={is_open ? 'ok' : 'neutral'}>{is_open ? 'Đang mở điểm danh' : 'Đã đóng điểm danh'}</Pill>
             <Button variant={is_open ? 'secondary' : 'primary'} onClick={toggleOpen}>
               {is_open ? 'Đóng điểm danh' : 'Mở điểm danh'}
@@ -333,12 +342,12 @@ export default function RoomDetailPage() {
             <LiveIndicator status={liveStatus} />
           </div>
         </div>
-        <CircledScore present={present_count} total={total_students} />
+        <AttendanceSummary present={present_count} total={total_students} />
       </header>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <section className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="toolbar surface">
             <input
               type="search"
               aria-label="Tìm trong phòng"
@@ -357,7 +366,8 @@ export default function RoomDetailPage() {
               <option value="present">Đã có mặt</option>
               <option value="pending">Chưa đến</option>
             </select>
-            <Button className="ml-auto" onClick={() => setModal({ type: 'add' })}>
+            <Button className="sm:ml-auto" onClick={() => setModal({ type: 'add' })}>
+              <Plus aria-hidden="true" className="size-4" />
               Thêm sinh viên
             </Button>
           </div>
@@ -365,17 +375,17 @@ export default function RoomDetailPage() {
           <ErrorNote>{students.error}</ErrorNote>
 
           {students.data && students.data.length === 0 && (
-            <EmptyNote>Phòng này chưa có sinh viên. Hãy thêm danh sách MSSV.</EmptyNote>
+            <EmptyNote framed>Phòng này chưa có sinh viên. Hãy thêm danh sách MSSV.</EmptyNote>
           )}
           {students.data && students.data.length > 0 && visible.length === 0 && (
-            <EmptyNote>Không có sinh viên nào khớp với bộ lọc.</EmptyNote>
+            <EmptyNote framed>Không có sinh viên nào khớp với bộ lọc.</EmptyNote>
           )}
           {visible.length > 0 && (
             <TableScroll>
-              <table className="ruled">
+              <table className="data-table roster-table">
                 <thead>
                   <tr>
-                    <th scope="col" className="margin-cell">
+                    <th scope="col" className="check-cell">
                       <span className="sr-only">Dấu có mặt</span>
                     </th>
                     <th scope="col">MSSV</th>
@@ -393,7 +403,7 @@ export default function RoomDetailPage() {
                     const fresh = justChecked.has(student.mssv)
                     return (
                       <tr key={student.mssv} className={fresh ? 'row-just-checked' : undefined}>
-                        <td className="margin-cell">{present && <HandTick animated={fresh} />}</td>
+                        <td className="check-cell">{present && <AttendanceMark animated={fresh} />}</td>
                         <td className="whitespace-nowrap">{student.mssv}</td>
                         <td>
                           <span className="font-medium">{student.full_name}</span>
@@ -408,7 +418,7 @@ export default function RoomDetailPage() {
                         <td className="text-sm">
                           {present ? (
                             <>
-                              <span className="font-medium text-tim-dark">Có mặt lúc {formatTime(student.checked_in_at)}</span>
+                              <span className="font-medium whitespace-nowrap text-accent-dark">Có mặt lúc {formatTime(student.checked_in_at)}</span>
                               <span className="block text-xs text-ink-soft">
                                 {SCAN_TYPE_LABELS[student.check_in_method] ?? student.check_in_method}
                                 {student.check_in_device ? `, ${student.check_in_device}` : ''}
@@ -436,7 +446,7 @@ export default function RoomDetailPage() {
           )}
         </section>
 
-        <aside className="min-w-0">
+        <aside className="grid min-w-0 content-start gap-5 md:grid-cols-2 xl:grid-cols-1">
           <DevicesPanel
             roomId={roomId}
             devices={devices.data ?? []}

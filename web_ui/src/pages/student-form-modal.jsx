@@ -70,7 +70,7 @@ export default function StudentFormModal({ student, onClose, onSaved }) {
 
   return (
     <Modal title={editing ? `Sửa sinh viên ${student.mssv}` : 'Thêm sinh viên'} onClose={onClose}>
-      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
         <TextField label="MSSV" required disabled={editing} inputMode="numeric" {...bind('mssv')} />
         <TextField label="Họ tên" required {...bind('full_name')} />
         <TextField

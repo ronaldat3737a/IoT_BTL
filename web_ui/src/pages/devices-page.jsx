@@ -1,3 +1,4 @@
+import { Cpu, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import {
@@ -5,6 +6,7 @@ import {
   ConfirmModal,
   EmptyNote,
   ErrorNote,
+  LoadingNote,
   Modal,
   OnlineDot,
   PageHeader,
@@ -119,20 +121,22 @@ export default function DevicesPage() {
     <>
       <PageHeader
         title="Thiết bị"
-        description="Thiết bị online khi có heartbeat trong 90 giây gần nhất. Thiết bị hiện offline cho tới khi được mở khóa bằng nút bấm."
+        description="Kiosk hiện online khi đã mở khóa và gửi heartbeat trong 90 giây gần nhất."
       >
         <Button variant="primary" onClick={() => setModal({ type: 'create' })}>
+          <Plus aria-hidden="true" className="size-4" />
           Thêm thiết bị
         </Button>
       </PageHeader>
 
       <ErrorNote>{error}</ErrorNote>
+      {!devices && !error && <LoadingNote />}
 
-      {devices && devices.length === 0 && <EmptyNote>Chưa có thiết bị nào. Hãy thêm theo DEVICE_ID của kiosk.</EmptyNote>}
+      {devices && devices.length === 0 && <EmptyNote framed icon={Cpu}>Chưa có thiết bị nào. Hãy thêm theo DEVICE_ID của kiosk.</EmptyNote>}
 
       {devices && devices.length > 0 && (
         <TableScroll>
-          <table className="ruled">
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Tên thiết bị</th>

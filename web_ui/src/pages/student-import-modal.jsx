@@ -6,7 +6,7 @@ import { STATUS_LABELS } from '../lib/format'
 
 function Summary({ result }) {
   return (
-    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+    <ul className="grid grid-cols-2 gap-3 rounded-md bg-accent-wash px-3 py-3 text-xs text-accent-dark sm:grid-cols-4">
       <li>
         <strong className="font-semibold">{result.created}</strong> thêm mới
       </li>
@@ -27,9 +27,9 @@ function Issues({ issues }) {
   if (issues.length === 0) return null
   return (
     <section className="mt-4">
-      <h3 className="mb-1 text-sm font-semibold">Các dòng cần xem lại</h3>
-      <div className="max-h-52 overflow-y-auto">
-        <table className="ruled">
+      <h3 className="panel-heading mb-2">Các dòng cần xem lại</h3>
+      <div className="max-h-52 overflow-auto rounded-md border border-rule">
+        <table className="data-table">
           <thead>
             <tr>
               <th scope="col">Dòng</th>
@@ -44,7 +44,7 @@ function Issues({ issues }) {
                 <td className="whitespace-nowrap">{issue.mssv}</td>
                 <td>
                   {issue.errors.map((message) => (
-                    <p key={message} className="text-do-dark">
+                    <p key={message} className="text-danger-dark">
                       {message}
                     </p>
                   ))}
@@ -67,10 +67,10 @@ function Preview({ rows }) {
   if (rows.length === 0) return null
   return (
     <section className="mt-4">
-      <h3 className="mb-1 text-sm font-semibold">Xem trước ({rows.length} dòng đầu)</h3>
-      <div className="max-h-52 overflow-y-auto">
-        <TableScroll>
-          <table className="ruled">
+      <h3 className="panel-heading mb-2">Xem trước ({rows.length} dòng đầu)</h3>
+      <div className="max-h-52 overflow-auto rounded-md border border-rule">
+        <TableScroll framed={false}>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">MSSV</th>
@@ -90,7 +90,7 @@ function Preview({ rows }) {
                   <td className="whitespace-nowrap">{row.cccd_masked}</td>
                   <td>{STATUS_LABELS[row.status]}</td>
                   <td>
-                    <Pill tone={row.action === 'create' ? 'tim' : 'neutral'}>
+                    <Pill tone={row.action === 'create' ? 'accent' : 'neutral'}>
                       {row.action === 'create' ? 'Thêm mới' : 'Cập nhật'}
                     </Pill>
                   </td>
@@ -159,7 +159,7 @@ export default function StudentImportModal({ onClose, onSaved }) {
         trống giữ nguyên dữ liệu cũ.
       </p>
       <p className="mt-2 text-sm">
-        <button type="button" onClick={downloadTemplate} className="font-medium text-tim hover:underline">
+        <button type="button" onClick={downloadTemplate} className="font-medium text-accent hover:underline">
           Tải file mẫu
         </button>
         <span className="text-ink-soft"> (cột CCCD ở dạng văn bản, để Excel không làm mất số 0 đầu)</span>

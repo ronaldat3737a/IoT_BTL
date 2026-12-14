@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/app-layout'
+import { LoadingNote } from './components/ui'
 import { useAuth } from './contexts/auth-context'
 import DashboardPage from './pages/dashboard-page'
 import DevicesPage from './pages/devices-page'
@@ -12,7 +13,7 @@ import StudentsPage from './pages/students-page'
 function RequireLogin({ children }) {
   const { user, checking } = useAuth()
   if (checking) {
-    return <p className="p-8 text-sm text-ink-soft">Đang kiểm tra đăng nhập...</p>
+    return <main className="app-content workspace"><LoadingNote>Đang kiểm tra đăng nhập...</LoadingNote></main>
   }
   return user ? children : <Navigate to="/login" replace />
 }

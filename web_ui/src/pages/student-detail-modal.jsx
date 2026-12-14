@@ -6,9 +6,9 @@ import { STATUS_LABELS } from '../lib/format'
 
 function Row({ label, children }) {
   return (
-    <div className="grid grid-cols-[7rem_1fr] gap-2 border-b border-rule py-2 text-sm">
+    <div className="grid grid-cols-[minmax(5rem,35%)_1fr] gap-3 border-b border-rule py-2.5 text-sm last:border-b-0">
       <dt className="text-ink-soft">{label}</dt>
-      <dd className="min-w-0 break-words">{children || <span className="text-ink-soft">Chưa có</span>}</dd>
+      <dd className="min-w-0 wrap-break-word font-medium">{children || <span className="text-ink-soft">Chưa có</span>}</dd>
     </div>
   )
 }

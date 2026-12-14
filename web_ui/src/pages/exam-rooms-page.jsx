@@ -1,7 +1,8 @@
+import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, toQuery } from '../api/client'
-import { Button, ConfirmModal, EmptyNote, ErrorNote, PageHeader, Pill, TableScroll, inputClass } from '../components/ui'
+import { Button, ConfirmModal, EmptyNote, ErrorNote, LoadingNote, PageHeader, Pill, TableScroll, inputClass } from '../components/ui'
 import { useToast } from '../components/toast'
 import { useResource } from '../hooks/use-resource'
 import { formatClock, formatExamDate } from '../lib/format'
@@ -37,11 +38,12 @@ export default function ExamRoomsPage() {
     <>
       <PageHeader title="Phòng thi">
         <Button variant="primary" onClick={() => setModal({ type: 'create' })}>
+          <Plus aria-hidden="true" className="size-4" />
           Tạo phòng thi
         </Button>
       </PageHeader>
 
-      <div className="mb-4 flex items-center gap-2">
+      <div className="toolbar surface">
         <label htmlFor="room-date" className="text-sm text-ink-soft">
           Ngày thi
         </label>
@@ -60,14 +62,15 @@ export default function ExamRoomsPage() {
       </div>
 
       <ErrorNote>{error}</ErrorNote>
+      {!rooms && !error && <LoadingNote />}
 
       {rooms && rooms.length === 0 && (
-        <EmptyNote>{examDate ? 'Ngày này chưa có phòng thi.' : 'Chưa có phòng thi nào. Hãy tạo phòng đầu tiên.'}</EmptyNote>
+        <EmptyNote framed icon={ClipboardList}>{examDate ? 'Ngày này chưa có phòng thi.' : 'Chưa có phòng thi nào. Hãy tạo phòng đầu tiên.'}</EmptyNote>
       )}
 
       {rooms && rooms.length > 0 && (
         <TableScroll>
-          <table className="ruled">
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Phòng</th>
@@ -86,7 +89,7 @@ export default function ExamRoomsPage() {
               {rooms.map((room) => (
                 <tr key={room.id}>
                   <td>
-                    <Link to={`/exam-rooms/${room.id}`} className="font-medium text-tim hover:underline">
+                    <Link to={`/exam-rooms/${room.id}`} className="font-medium text-accent hover:underline">
                       {room.room_name}
                     </Link>
                   </td>

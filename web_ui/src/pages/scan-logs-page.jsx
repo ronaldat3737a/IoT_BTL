@@ -1,3 +1,4 @@
+import { ScanLine } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api, toQuery } from '../api/client'
 import ScanResult from '../components/scan-result'
@@ -5,6 +6,7 @@ import {
   Button,
   EmptyNote,
   ErrorNote,
+  LoadingNote,
   LiveIndicator,
   PageHeader,
   Pagination,
@@ -45,11 +47,11 @@ export default function ScanLogsPage() {
 
   return (
     <>
-      <PageHeader title="Nhật ký quét" description="Thẻ chưa đăng ký hiện UID ở đây, dùng UID đó để gắn thẻ cho sinh viên.">
+      <PageHeader title="Nhật ký quét" description="Dùng Card UID trong nhật ký để đăng ký thẻ cho sinh viên.">
         <LiveIndicator status={liveStatus} />
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="toolbar toolbar-dates surface">
         <select
           aria-label="Lọc theo phòng"
           className={`${inputClass} w-auto`}
@@ -118,15 +120,16 @@ export default function ScanLogsPage() {
       </div>
 
       <ErrorNote>{error}</ErrorNote>
+      {!data && !error && <LoadingNote />}
 
       {data && data.items.length === 0 && (
-        <EmptyNote>{hasFilters ? 'Không có lượt quét nào khớp với bộ lọc.' : 'Chưa có lượt quét nào.'}</EmptyNote>
+        <EmptyNote framed icon={ScanLine}>{hasFilters ? 'Không có lượt quét nào khớp với bộ lọc.' : 'Chưa có lượt quét nào.'}</EmptyNote>
       )}
 
       {data && data.items.length > 0 && (
         <>
           <TableScroll>
-            <table className="ruled">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th scope="col">Thời gian</th>

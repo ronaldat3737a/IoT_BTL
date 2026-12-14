@@ -1,6 +1,7 @@
+import { Plus, Upload, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, toQuery } from '../api/client'
-import { Button, EmptyNote, ErrorNote, PageHeader, Pagination, Pill, TableScroll, inputClass } from '../components/ui'
+import { Button, EmptyNote, ErrorNote, LoadingNote, PageHeader, Pagination, Pill, TableScroll, inputClass } from '../components/ui'
 import { useResource } from '../hooks/use-resource'
 import { STATUS_LABELS } from '../lib/format'
 import StudentDetailModal from './student-detail-modal'
@@ -33,18 +34,19 @@ export default function StudentsPage() {
   return (
     <>
       <PageHeader title="Sinh viên">
-        <Button onClick={() => setModal({ type: 'import' })}>Nhập từ file</Button>
+        <Button onClick={() => setModal({ type: 'import' })}><Upload aria-hidden="true" className="size-4" />Nhập từ file</Button>
         <Button variant="primary" onClick={() => setModal({ type: 'create' })}>
+          <Plus aria-hidden="true" className="size-4" />
           Thêm sinh viên
         </Button>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap gap-3">
+      <div className="toolbar surface">
         <input
           type="search"
           aria-label="Tìm sinh viên"
-          placeholder="Tìm theo MSSV, họ tên, lớp, Card UID hoặc đủ 12 số CCCD"
-          className={`${inputClass} max-w-md flex-1 basis-64`}
+          placeholder="MSSV, họ tên, lớp, Card UID hoặc CCCD"
+          className={`${inputClass} min-w-0 max-w-md flex-1 basis-60`}
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
         />
@@ -64,9 +66,10 @@ export default function StudentsPage() {
       </div>
 
       <ErrorNote>{error}</ErrorNote>
+      {!data && !error && <LoadingNote />}
 
       {data && data.items.length === 0 && (
-        <EmptyNote>
+        <EmptyNote framed icon={Users}>
           {search || status
             ? 'Không có sinh viên nào khớp với bộ lọc.'
             : 'Chưa có sinh viên nào. Hãy thêm từng người hoặc nhập danh sách từ file Excel.'}
@@ -76,7 +79,7 @@ export default function StudentsPage() {
       {data && data.items.length > 0 && (
         <>
           <TableScroll>
-            <table className="ruled" aria-busy={loading}>
+            <table className="data-table" aria-busy={loading}>
               <thead>
                 <tr>
                   <th scope="col">MSSV</th>
@@ -94,7 +97,7 @@ export default function StudentsPage() {
                     <td>
                       <button
                         type="button"
-                        className="text-left font-medium text-tim hover:underline"
+                        className="text-left font-medium text-accent hover:underline"
                         onClick={() => setModal({ type: 'detail', student })}
                       >
                         {student.full_name}

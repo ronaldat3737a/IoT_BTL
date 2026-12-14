@@ -48,7 +48,7 @@ export default function RoomFormModal({ room, onClose, onSaved }) {
 
   return (
     <Modal title={editing ? 'Sửa phòng thi' : 'Tạo phòng thi'} onClose={onClose}>
-      <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+      <form onSubmit={submit} className="grid grid-cols-2 gap-x-4 gap-y-3.5">
         <div className="col-span-2">
           <TextField label="Tên phòng" required placeholder="D3-101" {...bind('room_name')} />
         </div>
