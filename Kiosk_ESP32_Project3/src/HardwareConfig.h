@@ -37,10 +37,6 @@
 #endif
 
 // Communication modules
-#ifndef ENABLE_NFC_MFRC522
-    #define ENABLE_NFC_MFRC522 1   // 0 = disable, 1 = enable MFRC522 NFC module
-#endif
-
 #ifndef ENABLE_RFID_125KHZ
     #define ENABLE_RFID_125KHZ 1   // 0 = disable, 1 = enable 125kHz RFID module
 #endif
@@ -90,23 +86,6 @@
     #endif
     #ifndef I2C_SCL_PIN
         #define I2C_SCL_PIN 22
-    #endif
-
-    // SPI pins for NFC (MFRC522)
-    #ifndef SPI_MOSI_PIN
-        #define SPI_MOSI_PIN 23
-    #endif
-    #ifndef SPI_MISO_PIN
-        #define SPI_MISO_PIN 19
-    #endif
-    #ifndef SPI_SCK_PIN
-        #define SPI_SCK_PIN 18
-    #endif
-    #ifndef NFC_SS_PIN
-        #define NFC_SS_PIN 5
-    #endif
-    #ifndef NFC_RST_PIN
-        #define NFC_RST_PIN 32
     #endif
 
     // UART pins for 125kHz RFID

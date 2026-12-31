@@ -2,7 +2,7 @@
 
 ESP32 đọc thẻ sinh viên, QR thẻ sinh viên và QR trên CCCD, gửi qua MQTT tới server. Giáo viên quản lý sinh viên, phòng thi và thiết bị trên web, theo dõi điểm danh theo thời gian thực.
 
-Bản nhắc lịch hẹn trước đây nằm ở commit `d36b9db` trên nhánh `main`. Tiến độ và các quyết định thiết kế nằm trong [PLAN.md](PLAN.md).
+Bản nhắc lịch hẹn trước đây nằm ở commit `d36b9db` trên nhánh `main`.
 
 | Thành phần | Công nghệ |
 |---|---|

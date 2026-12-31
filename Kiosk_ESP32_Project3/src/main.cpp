@@ -35,20 +35,15 @@
 #include "BuzzerManager.h" // Quản lý Loa Buzzer
 #endif
 
-// RFID/NFC modules
+// RFID module
 #if ENABLE_RFID_125KHZ
 #include "Rfid125khzManager.h" // Quản lý RFID 125kHz
-#endif
-
-#if ENABLE_NFC_MFRC522
-#include "NfcManager.h" // Quản lý MFRC522 13.56MHz
 #endif
 
 #include "ApiManager.h"        // Request HTTPS kiểm tra MSSV với Google Sheet
 #include "ButtonGestures.h"    // Quản lý các hình thái bấm của 1 nút button
 #include "BuzzerManager.h"     // Quản lý Loa Buzzer
 #include "MqttManager.h"       // Gửi dữ liệu lên MQTT mặc định mqtt.toolhub.app
-#include "NfcManager.h"        // Quản lý MFRC522 13.56MHz
 #include "OledBackdrop.h"      // Giao diện chào trên màn hình điện tử
 #include "QrManager.h"         // Quản lý QR scanner qua UART
 #include "Rfid125khzManager.h" // Quản lý RFID 125kHz
@@ -162,7 +157,7 @@ enum CheckState : uint8_t {
   CHECK_SHOWING_RESULT  // Đang hiển thị kết quả (đã điểm danh / từ chối / lỗi)
 };
 
-enum ScanSource : uint8_t { SRC_RFID = 0, SRC_NFC, SRC_QR };
+enum ScanSource : uint8_t { SRC_RFID = 0, SRC_QR };
 
 /** Lần quét đang xếp hàng chờ máy rảnh */
 struct PendingScan {
@@ -196,10 +191,10 @@ static String g_checkFallbackName;            // Tên parse từ QR, dùng khi b
 static String g_lastScanKey;                  // Thẻ/mã của lượt kiểm tra gần nhất
 static bool g_lastCheckFailed = false;        // Lượt trước lỗi (timeout/mất MQTT)
 static PendingScan g_pendingScan;             // Hàng chờ 1 chỗ (valid=false khi trống)
-// Bộ nhớ chống lặp RIÊNG cho từng đầu đọc (RFID / NFC / QR): mỗi đầu đọc chỉ có thể
+// Bộ nhớ chống lặp RIÊNG cho từng đầu đọc (RFID / QR): mỗi đầu đọc chỉ có thể
 // đang giữ 1 thẻ/mã, nên lượt của sinh viên khác không làm "quên" thẻ còn nằm trên đầu đọc.
-static String g_seenKey[3];
-static unsigned long g_seenMs[3] = {0, 0, 0};
+static String g_seenKey[2];
+static unsigned long g_seenMs[2] = {0, 0};
 // Mốc đầu vòng loop() hiện tại và vòng trước: thời gian loop() bị chặn (MQTT reconnect,
 // còi...) được cộng thêm vào cửa sổ chống lặp, vì khi đó đầu đọc không thể báo lại thẻ.
 static unsigned long g_loopStartMs = 0;
@@ -452,9 +447,6 @@ void setup() {
   // Khởi tạo RFID 125kHz
   rfid_init();
 
-  // Khởi tạo module NFC 13.56MHz (MFRC522)
-  nfc_init();
-
   // Khởi tạo module QR scanner UART (MH-ET LIVE)
   qr_init();
 
@@ -560,7 +552,7 @@ static void showCheckError(const char *title, const char *detail, bool defersNew
 }
 
 static String makeScanKey(ScanSource source, const String &id) {
-  const char *prefix = (source == SRC_RFID) ? "RFID:" : (source == SRC_NFC) ? "NFC:" : "QR:";
+  const char *prefix = (source == SRC_RFID) ? "RFID:" : "QR:";
   return String(prefix) + id;
 }
 
@@ -813,24 +805,23 @@ static void updateCheckStateMachine() {
 // việc chờ phản hồi và hiển thị kết quả do updateCheckStateMachine() đảm nhận.
 // ============================================================================
 
-/** Publish UID thẻ RFID/NFC và chuyển sang CHECK_WAITING (không chờ). */
+/** Publish UID thẻ RFID 125kHz và chuyển sang CHECK_WAITING (không chờ). */
 static void startCardCheck(ScanSource source, const String &tag, bool ackBeep) {
-  const bool isRfid = (source == SRC_RFID);
+  (void)source;
   if (ackBeep)
     buzzerMgr.beepShort(); // Bíp ngắn chạm thẻ cực nhạy
 
-  Serial.print(isRfid ? "[RFID/125kHz]" : "[NFC/MFRC522]");
-  Serial.print(" Tag UID: ");
+  Serial.print("[RFID/125kHz] Tag UID: ");
   Serial.println(tag);
 
   // [THAY ĐỔI] Xoá kết quả cũ + cấp req_id TRƯỚC khi publish
   const uint32_t reqId = prepareCheckRequest();
 
-  // RDM6300 và RC522 cùng gửi UID lên topic rfid
+  // RDM6300 gửi UID lên topic rfid
   const bool published = mqttMgr.publishRfid(tag, reqId);
 
   // [THAY ĐỔI] Không còn vòng while chờ 5 giây ở đây -> chuyển sang CHECK_WAITING
-  startWaitingForResult(published, isRfid ? "The RFID 125kHz" : "The NFC 13.56MHz", "", "");
+  startWaitingForResult(published, "The RFID 125kHz", "", "");
 }
 
 /** Publish dữ liệu QR (đã kiểm tra hợp lệ) và chuyển sang CHECK_WAITING (không chờ). */
@@ -896,13 +887,13 @@ static void showLocalReject(const char *title, const char *detail) {
 }
 
 void handleCardCheck(String tag, const char *logPrefix) {
-  const ScanSource source = (String(logPrefix).indexOf("RFID") >= 0) ? SRC_RFID : SRC_NFC;
+  (void)logPrefix;
 
   // [MỚI] Bỏ qua nếu thẻ vẫn nằm trên đầu đọc; xếp hàng nếu máy đang bận
-  if (!acceptNewScan(makeScanKey(source, tag), source, tag))
+  if (!acceptNewScan(makeScanKey(SRC_RFID, tag), SRC_RFID, tag))
     return;
 
-  startCardCheck(source, tag, true);
+  startCardCheck(SRC_RFID, tag, true);
 }
 
 void handleQrCardCheck(const String &qrPayload) {
@@ -1048,17 +1039,11 @@ static void discardScansWhileLocked() {
   }
 
   rfid_update();
-  nfc_update();
   if (rfid_has_new_tag()) {
     rfid_get_last_tag();
     rfid_flush();
     Serial.println("[LOCK] Chua mo khoa, bo qua the RFID.");
   }
-  if (nfc_has_new_tag()) {
-    nfc_get_last_tag();
-    Serial.println("[LOCK] Chua mo khoa, bo qua the NFC.");
-  }
-  nfc_take_unsupported_card();
 }
 
 /** STATE_IDLE: toàn bộ hoạt động của kiosk (trước đây là thân của loop()). */
@@ -1158,23 +1143,10 @@ static void updateIdleState() {
   // Cập nhật dữ liệu từ module RFID 125kHz
   rfid_update();
 
-  // Cập nhật dữ liệu từ module MFRC522 13.56MHz
-  nfc_update();
-
   // Nếu vừa đọc được thẻ RFID
   if (rfid_has_new_tag()) {
     handleCardCheck(rfid_get_last_tag(), "[RFID/125kHz]");
     rfid_flush(); // Xả buffer Serial2 + reset cooldown tránh xử lý trùng
-  }
-
-  // Nếu vừa đọc được thẻ NFC (Mifare)
-  if (nfc_has_new_tag()) {
-    handleCardCheck(nfc_get_last_tag(), "[NFC/MFRC522]");
-  }
-
-  // Thẻ UID ngẫu nhiên / ISO 14443-4 (chip CCCD có thể rơi vào đây): không gửi lên server
-  if (nfc_take_unsupported_card()) {
-    showLocalReject("The khong ho tro", "Hay quet ma QR tren CCCD");
   }
 }
 
